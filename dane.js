@@ -1,0 +1,78 @@
+// DANE: pamięć telefonu (zaszyfrowana), kod PIN, odcisk palca i wysyłanie na Dysk Google
+const WERSJA = '1.0';
+const KOLORY = { konto: '#61baf5', zycie: '#5fc56a', got: '#f0a6cf', przyc: '#61baf5' };
+const UST = () => ({ kol: { ...KOLORY }, tlo: 'granat', wej: 'palec', blok: 5, cyfry: 'n', prog: 20, akcje: false, nazwy: ['sklep', 'na mieście', 'inne'] });
+let P = null; // {url, klucz, pin:{sol,h}, bledy, czekaj, palec, ust, test, nr, zm, wpisy[], stan:{0,1}, ost}
+const te = new TextEncoder(), td = new TextDecoder(), r2 = v => Math.round(v * 100) / 100;
+const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, ''), un = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const los = n => crypto.getRandomValues(new Uint8Array(n)), dwa = n => String(n).padStart(2, '0');
+const dzis = (d = new Date()) => d.getFullYear() + '-' + dwa(d.getMonth() + 1) + '-' + dwa(d.getDate());
+
+const Pamiec = (() => { // klucza K nie da się wyjąć z telefonu, a na nim zaszyfrowane jest wszystko
+  let K = null, kol = Promise.resolve();
+  const baza = f => new Promise((ok, nie) => { const r = indexedDB.open('wydatki_telefon', 1); r.onupgradeneeded = () => r.result.createObjectStore('d'); r.onerror = () => nie(r.error); r.onsuccess = () => { const t = r.result.transaction('d', 'readwrite'), q = f(t.objectStore('d')); t.oncomplete = () => { r.result.close(); ok(q.result); }; t.onerror = t.onabort = () => { r.result.close(); nie(t.error); }; }; });
+  const zapisz = () => (kol = kol.catch(() => { }).then(async () => { if (!P) return; const iv = los(12), c = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, K, te.encode(JSON.stringify(P))); await baza(s => s.put({ iv, c }, 'dane')); }));
+  async function wczytaj() {
+    K = await baza(s => s.get('klucz')); if (!K) { K = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); await baza(s => s.put(K, 'klucz')); }
+    const d = await baza(s => s.get('dane')); let p = null; if (d) p = JSON.parse(td.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.iv }, K, d.c)));
+    P = { url: '', klucz: '', pin: null, bledy: 0, czekaj: 0, palec: null, test: 0, nr: 0, zm: null, wpisy: [], stan: {}, ost: '', ...(p || {}) }; const u = UST(); P.ust = { ...u, ...(P.ust || {}), kol: { ...u.kol, ...((P.ust || {}).kol || {}) } }; // nowa wersja dokłada nowe ustawienia, a wybrane zostają
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
+  }
+  return { wczytaj, zapisz };
+})();
+
+const Pin = {
+  h: async (t, sol) => b64(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: un(sol), iterations: 300000, hash: 'SHA-256' }, await crypto.subtle.importKey('raw', te.encode(t), 'PBKDF2', false, ['deriveBits']), 256)),
+  async ustaw(t) { const sol = b64(los(16)); P.pin = { sol, h: await Pin.h(t, sol) }; P.bledy = 0; P.czekaj = 0; await Pamiec.zapisz(); },
+  async sprawdz(t) { // '' = dobry. Po 5 błędach coraz dłuższa przerwa
+    const c = P.czekaj - Date.now(); if (c > 0) return 'Za dużo prób. Poczekaj ' + (c > 60000 ? Math.ceil(c / 60000) + ' min' : Math.ceil(c / 1000) + ' s') + '.';
+    if (await Pin.h(t, P.pin.sol) === P.pin.h) { if (P.bledy) { P.bledy = 0; P.czekaj = 0; Pamiec.zapisz(); } return ''; }
+    P.bledy++; if (P.bledy >= 5) P.czekaj = Date.now() + 60000 * Math.min(60, 2 ** (P.bledy - 5)); await Pamiec.zapisz(); return P.bledy >= 5 ? 'Zły PIN. Zrób przerwę: ' + Math.min(60, 2 ** (P.bledy - 5)) + ' min.' : 'Zły PIN. Zostało prób: ' + (5 - P.bledy) + '.';
+  }
+};
+const Palec = { // odcisk sprawdza sam telefon, aplikacja dostaje tylko odpowiedź "to on"
+  umie: async () => { try { return !!window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch (e) { return false; } },
+  async wlacz() { const c = await navigator.credentials.create({ publicKey: { challenge: los(32), rp: { name: 'Wydatki' }, user: { id: los(16), name: 'Wydatki', displayName: 'Wydatki' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000 } }); P.palec = b64(c.rawId); P.ust.wej = 'palec'; await Pamiec.zapisz(); },
+  async sprawdz() { const ch = los(32), c = await navigator.credentials.get({ publicKey: { challenge: ch, allowCredentials: [{ type: 'public-key', id: un(P.palec), transports: ['internal'] }], userVerification: 'required', timeout: 60000 } }); const d = JSON.parse(td.decode(c.response.clientDataJSON)), f = new Uint8Array(c.response.authenticatorData)[32]; if (d.challenge !== b64(ch) || d.origin !== location.origin || !(f & 4)) throw Error('odcisk'); }
+};
+
+const Laczenie = { // kod z laptopa: #p=g<numer skryptu>.<klucz>
+  czytaj(h) { const m = /#?p=([gu])([\w-]+)\.([\w-]{43})$/.exec(String(h).trim()); if (!m) return null; let url; try { url = m[1] === 'g' ? 'https://script.google.com/macros/s/' + m[2] + '/exec' : td.decode(un(m[2])); } catch (e) { return null; } return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$|^http:\/\/127\.0\.0\.1:\d+\/exec$/.test(url) ? { url, klucz: m[3] } : null; },
+  async przyjmij(o, czysc) { if (czysc) Object.assign(P, { wpisy: [], stan: {}, pin: null, palec: null }); if (o.klucz !== P.klucz) Object.assign(P, { nr: 0, zm: P.test ? { t: 1 } : null, stan: {} }); for (const w of P.wpisy) if (!w.wci) w.wys = 0; P.url = o.url; P.klucz = o.klucz; P.bledy = P.czekaj = 0; await Pamiec.zapisz(); }
+};
+
+const Siec = (() => {
+  let trwa = null, czas = 0, blad = '', po = () => { };
+  const kl = () => crypto.subtle.importKey('raw', un(P.klucz), 'AES-GCM', false, ['encrypt', 'decrypt']), tok = async () => [...new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode('wydatki|' + P.klucz)))].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 40);
+  const szyfr = async (k, o) => { const iv = los(12), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, te.encode(JSON.stringify(o)))), r = new Uint8Array(12 + c.length); r.set(iv); r.set(c, 12); return b64(r); }, odszyfr = async (k, t) => { const b = un(t); return JSON.parse(td.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k, b.slice(12)))); };
+  const czeka = () => P.wpisy.filter(w => !w.wys).length;
+  function tryb(t) { // drugie urządzenie włączyło albo wyłączyło test
+    if (t.t) { if (!P.test) { P.test = 1; if (!P.stan[1]) P.stan[1] = P.stan[0]; } } else { P.test = 0; if (t.usun) { P.wpisy = P.wpisy.filter(w => !w.t); delete P.stan[1]; } }
+  }
+  async function raz() {
+    const klucz = P.klucz, k = await kl(), zm = P.zm, l = P.wpisy.filter(w => !w.wys).slice(0, 100), wpisy = []; for (const { t, wys, wci, ...w } of l) wpisy.push({ id: w.id, t: t ? 1 : 0, c: await szyfr(k, w) });
+    const o = await fetch(P.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ co: 'telefon', tok: await tok(), nr: P.nr, zm, wpisy }), signal: AbortSignal.timeout(25000) }), r = JSON.parse(await o.text()); if (P.klucz !== klucz) return; if (!r.ok) throw Object.assign(Error(r.blad), { klucz: r.blad === 'klucz' });
+    for (const w of P.wpisy) if (r.przyj.includes(w.id)) w.wys = 1; if (zm) { if (P.zm === zm) P.zm = null; P.nr = r.nr; } else if (r.nr !== P.nr && !P.zm) { P.nr = r.nr; tryb(r.tryb); }
+    for (const t of [0, 1]) if (r.stan[t] && !(t && !P.test)) try { const s = await odszyfr(k, r.stan[t]); if (s.v === 1) P.stan[t] = s; } catch (e) { }
+    // wpis policzony już na laptopie nie jest tu potrzebny; testowe zostają do końca testu, żeby można było któryś zamienić na prawdziwy
+    for (const w of P.wpisy) if ((P.stan[w.t ? 1 : 0] || { wci: [] }).wci.includes(w.id)) w.wci = 1; P.wpisy = P.wpisy.filter(w => !w.wci || w.t); P.ost = new Date().toISOString(); blad = ''; await Pamiec.zapisz(); if (czeka() || P.zm) setTimeout(wyslij, 300);
+  }
+  function wyslij() { if (!P || !P.klucz) return Promise.resolve(false); clearTimeout(czas); if (!trwa) { trwa = raz().then(() => true, e => { blad = e.klucz ? 'klucz' : 'siec'; return false; }).then(x => { trwa = null; clearTimeout(czas); czas = setTimeout(wyslij, !x ? 20000 : 60000); po(); return x; }); po(); } return trwa; }
+  addEventListener('online', wyslij); addEventListener('offline', () => { blad = 'siec'; po(); }); addEventListener('visibilitychange', () => { if (!document.hidden) wyslij(); });
+  return { wyslij, czeka, tryb, blad: () => blad, trwa: () => !!trwa, naZmiane: f => po = f };
+})();
+
+// --- liczby na górę: ostatni stan z laptopa minus to, czego laptop jeszcze nie policzył
+function licz() {
+  const s = P.stan[P.test ? 1 : 0] || P.stan[0]; if (!s) return null; const m = dzis().slice(0, 7), ten = m === s.m, w = { konto: s.konto, debet: s.debet || 0, plan: ten ? s.plan : s.planN || 0, wyd: ten ? s.wyd : 0, dod: ten ? s.dod || 0 : 0, got: s.got, portfel: s.portfel, akcje: s.akcje, kiedy: s.kiedy, bylo: s.got };
+  for (const q of P.wpisy) {
+    if (q.wci || s.wci.includes(q.id) || (q.t && !P.test)) continue; const g = q.jak === 'got', wm = q.data.slice(0, 7) === m;
+    if (q.typ === 'zwieksz') { if (wm) w.plan += q.kw; continue; }
+    if (q.typ === 'wyplata' || q.typ === 'wplata') { const z = q.typ === 'wyplata' ? 1 : -1; w.portfel += z * q.kw; w.got += z * q.kw; if (w.konto != null) w.konto -= z * q.kw; continue; }
+    if (g) { w.got -= q.kw; w.portfel = Math.max(0, w.portfel - q.kw); } else if (w.konto != null) w.konto -= q.kw;
+    if (q.typ === 'pryw' && wm) { w.wyd += q.kw - (q.dod || 0); w.dod += q.dod || 0; }
+  }
+  for (const k in w) if (typeof w[k] === 'number') w[k] = r2(w[k]); w.zost = r2(w.plan - w.wyd); return w;
+}
+let nrW = 0;
+function dodajWpis(o) { const w = { id: Date.now().toString(36) + (nrW++ % 1296).toString(36).padStart(2, '0') + [...los(5)].map(x => (x % 36).toString(36)).join(''), ts: new Date().toISOString(), data: dzis(), ...o, t: P.test ? 1 : 0, wys: 0 }; P.wpisy.push(w); return w; }

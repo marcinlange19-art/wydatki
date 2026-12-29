@@ -1,0 +1,51 @@
+// EKRANY: co widać. Kliknięcia są w app.js
+const $ = i => document.getElementById(i), esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const zl = v => v.toLocaleString('pl-PL', { minimumFractionDigits: Math.abs(v % 1) > .001 ? 2 : 0, maximumFractionDigits: 2, useGrouping: 'always' }) + ' zł';
+const godz = d => new Date(d).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }), kiedy = d => (dzis(new Date(d)) === dzis() ? 'dziś' : new Date(d).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' })) + ' ' + godz(d);
+const odm = n => n === 1 ? '1 wpis czeka' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? n + ' wpisy czekają' : n + ' wpisów czeka';
+let S = { ek: 'czek', pin: '', pin1: '', f: null, war: '', par: null, bl: '' }, szer = {}, ruch = Date.now(), dymT, zajete = false;
+const IK = { wst: '<path d="M15 5l-7 7 7 7"/>', ust: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', mik: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', pal: '<path d="M6 11a6 6 0 0 1 12 0v3M9 20c1-2 1-5 1-9a2 2 0 0 1 4 0c0 4 0 7-1 10M6 15v2M18 17l-.5 3"/>', kas: '<path d="M9 5h11v14H9l-6-7zM12 9.500l5 5M17 9.500l-5 5"/>' };
+const ik = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${IK[n]}</svg>`, b = (a, t, k = '', x = '') => `<button data-a="${a}" class="${k}" ${x}>${t}</button>`;
+const liczba = t => r2(parseFloat((t || '0').replace(',', '.')) || 0), nagl = (t, a = 'wstecz') => `<div class="gora">${b(a, ik('wst'), 'ik', 'aria-label="Wróć"')}<h1>${t}</h1></div>`;
+const pas = (id, ile, kol) => `<div class="pas"><i data-p="${id}" data-w="${Math.max(0, Math.min(100, ile * 100))}" style="width:${szer[id] ?? 0}%;background:var(--${kol})"></i></div>`;
+const kla = (a, lewy) => `<div class="kla">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => b(a + ':' + n, n)).join('')}${lewy || '<span></span>'}${b(a + ':0', 0)}${b(a + ':x', ik('kas'), '', 'aria-label="Skasuj cyfrę"')}</div>`;
+const ekPin = (t, op, palec) => `<h1>${t}</h1><div class="m">${op}</div><div class="kro">${[0, 1, 2, 3, 4, 5].map(i => `<i class="${i < S.pin.length ? 'p' : ''}"></i>`).join('')}</div><div class="bl" role="alert">${esc(S.bl)}</div>${kla('pin', palec ? b('palec', ik('pal'), '', 'aria-label="Odcisk palca"') : '')}`;
+const plakietka = () => { const n = Siec.czeka(), bl = Siec.blad(); return bl === 'klucz' ? '<span class="on off">ODŁĄCZONY, zeskanuj kod z laptopa</span>' : bl || !navigator.onLine ? `<span class="on off">BEZ ZASIĘGU${n ? ' · ' + odm(n) : ''}</span>` : n || !P.ost ? `<span class="on">ON LINE · ${Siec.trwa() || n ? 'wysyłam…' : 'łączę…'}</span>` : `<span class="on">ON LINE · ✔ wysłane ${dzis(new Date(P.ost)) === dzis() ? 'o ' + godz(P.ost) : kiedy(P.ost)}</span>`; };
+const vatN = { caly: 'cały', polowa: 'połowa', brak: 'nie odliczam' }, opisW = w => zl(w.kw) + ', ' + (w.typ === 'wyplata' ? 'wypłata z bankomatu' : w.typ === 'wplata' ? 'wpłata na konto' : (w.pal ? 'paliwo' : w.typ === 'firm' ? 'firmowy' : w.kat) + (w.uw ? ', ' + w.uw : ''));
+
+const E = {
+  czek: () => '',
+  laczyc: () => `<div class="sro"><h1>Wydatki</h1><p>Połącz telefon z budżetem na laptopie:</p><ol><li>Otwórz budżet, wejdź w Ustawienia.</li><li>W ramce „Telefon” kliknij „Pokaż kod dla telefonu”.</li><li>Zeskanuj kod aparatem telefonu.</li></ol><p class="et">Albo wklej tu skopiowany link:</p><input class="pole" id="link" autocomplete="off" aria-label="Link z laptopa"><div class="bl" role="alert">${esc(S.bl)}</div>${b('wklej', 'Połącz', 'gl')}</div>`,
+  inny: () => `<div class="sro"><h1>To kod do innego połączenia</h1><p>Na tym telefonie są już dane. Wpisz stary PIN, a zostaną. Bez PIN-u można tylko zacząć od nowa, wtedy niewysłane wydatki z telefonu znikną.</p><div class="sto">${b('innyPin', 'Wpiszę PIN', 'gl')}${b('innyNowy', 'Zacznij od nowa')}${b('innyNie', 'Zostaw, jak jest')}</div></div>`,
+  pin1: () => ekPin('Ustaw PIN', 'Taki sam jak w budżecie na laptopie, 6 cyfr'), pin2: () => ekPin('Powtórz PIN', 'Jeszcze raz te same cyfry'),
+  pin: () => ekPin('Wydatki', P.test ? 'TRYB TESTOWY' : 'Wpisz PIN', P.palec && P.ust.wej === 'palec') + b('niepam', 'Nie pamiętam PIN-u', 'li'),
+  odcisk: () => `<div class="sro"><h1>Wchodzić odciskiem palca?</h1><p>PIN zostaje jako zapas, na przykład gdy masz mokre ręce.</p><div class="sto">${b('palecWl', 'Włącz odcisk palca', 'gl')}${b('palecNie', 'Wystarczy PIN')}</div></div>`,
+  dom: () => {
+    const w = licz(), u = P.ust, g = `<div class="gora">${plakietka()}${b('ust', ik('ust'), 'ik', 'aria-label="Ustawienia"')}</div>`, dol = `<div class="dol">${b('dodaj', 'Dodaj wydatek', 'duzy gl')}${b('gotowka', 'Gotówka', 'duzy')}</div>`;
+    if (!w) return g + '<div class="kar"><h2>Czekam na liczby z laptopa</h2><p>Otwórz budżet na laptopie, a pokażą się tu same. Wydatki możesz już wpisywać.</p></div>' + dol;
+    const po = w.dod > 0 && w.zost <= 0, kz = w.zost < 0 || po ? 'cz' : w.zost < w.plan * u.prog / 100 ? 'pom' : 'zycie', uz = w.konto == null ? 0 : r2(w.debet - w.konto);
+    return g + `<div class="kar gl_"><h2>Konto prywatne, dostępne</h2>${w.konto == null ? '<p>Na laptopie dodaj konto prywatne w Ustawieniach.</p>' : `<div class="kw" id="k1" style="color:var(--${w.konto < 0 ? 'cz' : 'konto'})">${zl(w.konto)}</div>${pas('k', w.konto / Math.max(1, w.debet, w.konto), 'konto')}<small>${w.konto < 0 ? (w.debet ? 'limit debetu przekroczony' : 'na minusie') : !w.debet ? '' : uz > 0 ? 'używasz ' + zl(uz) + ' z debetu' : 'debetu nie używasz'}</small>`}</div>
+    <div class="kar zy"><h2>${w.zost < 0 ? 'Na życie, ponad plan' : 'Na życie zostało'}</h2><div class="kw" id="k2" style="color:var(--${kz})">${zl(Math.abs(w.zost))}</div>${kz === 'cz' ? pas('z', 1, 'cz') : pas('z', w.plan ? w.zost / w.plan : 0, kz)}<small>z ${zl(w.plan)} na ten miesiąc${w.dod ? `, <b>dodatkowo ${zl(w.dod)}</b>` : ''}</small></div>
+    <div class="kar od"><div class="w"><h2>Odłożona gotówka</h2><div class="kw" id="k3" style="color:var(--got)">${zl(w.got)}</div></div>${pas('o', w.got / Math.max(1, w.bylo, w.got), 'got')}<small>w portfelu ${zl(w.portfel)}</small>${u.akcje ? `<div class="w ak"><h2>Akcje</h2><div class="kw">${zl(w.akcje)}</div></div>` : ''}</div><small class="st">stan z laptopa: ${kiedy(w.kiedy)}, wpisy odjęte</small>` + dol;
+  },
+  ust: () => ekranUst(),
+  rodzaj: () => nagl('Dodaj wydatek') + `<div class="dol sr">${b('pryw', 'Prywatny', 'duzy gl')}${b('firm', 'Firmowy', 'duzy')}</div>`,
+  got: () => nagl('Gotówka') + `<div class="dol sr">${b('wyplata', 'Wypłata z bankomatu<br><small>z konta do portfela</small>', 'duzy')}${b('wplata', 'Wpłata na konto<br><small>z portfela na konto</small>', 'duzy')}</div><small class="st">To nie jest wydatek, pieniądze tylko zmieniają miejsce</small>`,
+  form: () => {
+    const f = S.f, w = (k, v, t) => b(`u:${k}:${v}`, t, String(f[k]) === String(v) ? 'wyb' : '', `aria-pressed="${String(f[k]) === String(v)}"`), g = f.typ === 'wyplata' || f.typ === 'wplata', l = licz();
+    return nagl({ pryw: 'Wydatek prywatny', firm: 'Wydatek firmowy', wyplata: 'Wypłata z bankomatu', wplata: 'Wpłata na konto' }[f.typ]) + `
+    <div><p class="et">Kwota</p>${b('cyfry', f.kw ? f.kw + ' zł' : 'Wpisz kwotę', 'pole kwo ' + (f.kw ? '' : 'pus'))}</div>
+    ${f.typ === 'pryw' ? `<div><p class="et">Na co</p><div class="rz">${P.ust.nazwy.map((n, i) => w('co', i, esc(n))).join('')}</div></div>` : ''}
+    ${f.typ === 'firm' ? `<div><p class="et">Na co</p><div class="rz">${w('co', 'pal', 'Paliwo')}${w('co', 'inne', 'Inne')}</div></div>${f.co === 'pal' ? '<div class="m">VAT: połowa, ustawione samo</div>' : f.co ? `<div><p class="et">VAT odliczam?</p><div class="rz">${w('odl', 'tak', 'Tak')}${w('odl', 'nie', 'Nie')}</div></div>${f.odl === 'tak' ? `<div><p class="et">Ile VAT-u</p><div class="rz">${w('ile', 'polowa', 'Połowa')}${w('ile', 'caly', 'Cały')}</div></div>` : ''}` : ''}` : ''}
+    ${g ? (l ? `<div class="m">W portfelu jest teraz ${zl(l.portfel)}</div>` : '') : `<div><p class="et">Uwaga, jeśli chcesz</p><div class="rz"><input class="pole" id="uwaga" maxlength="60" autocomplete="off" aria-label="Uwaga" placeholder="np. apteka" value="${esc(f.uw)}">${b('mik', ik('mik'), 'ik', 'aria-label="Podyktuj uwagę"')}</div></div><div class="prz">${w('jak', 'karta', 'Kartą')}${w('jak', 'got', 'Gotówką')}</div>`}
+    <div class="dol">${b('dalej', 'Dalej', 'gl')}</div>`;
+  },
+  potw: () => { const f = S.f, g = f.typ === 'wyplata' || f.typ === 'wplata', op = f.typ === 'wyplata' ? 'z konta do portfela' : f.typ === 'wplata' ? 'z portfela na konto' : (f.typ === 'pryw' ? P.ust.nazwy[f.co] : f.co === 'pal' ? 'paliwo' : 'firmowy') + (f.uw.trim() ? ', ' + f.uw.trim() : ''); return `<div class="pot">${P.test ? '<div class="zt">TEST</div>' : ''}<div class="kw">${zl(liczba(f.kw))}</div><p>${esc(op)}</p>${g ? '' : `<div class="m">${f.typ === 'firm' ? 'firmowy, VAT: ' + vatN[vatF(f)] : 'prywatny'}, ${f.jak === 'got' ? 'gotówką' : 'kartą'}</div>`}<p class="py">Zapisać?</p></div><div class="rz wys_">${b('popraw', 'Popraw')}${b('zapisz', 'Zapisz', 'gl')}</div>`; }
+};
+const vatF = f => f.co === 'pal' ? 'polowa' : f.odl === 'tak' ? f.ile : 'brak';
+const W = {
+  cyfry: () => `<div class="wys">${S.f.kw || '0'} zł</div>${kla('c', b('c:,', ','))}${b('cyfOk', 'Gotowe', 'gl sz')}`,
+  ponad: () => `<h2 class="ost">Na życie zabraknie ${zl(S.f.ponad)}</h2><p>Zostało ${zl(Math.max(0, licz().zost))}, a wydajesz ${zl(liczba(S.f.kw))}. Co zrobić z resztą?</p><div class="sto">${b('dodatk', 'Wpisz jako dodatkowy<br><small>reszta idzie w koszty domowe</small>')}${b('zwieksz', 'Zwiększ kwotę na życie')}</div>`,
+  oile: () => { const p = S.f.ponad, s = Math.ceil(p / 100) * 100, l = [...new Set([p, s, s + 100])]; return `<h2 class="ty">O ile zwiększyć?</h2><div class="sto">${l.map((v, i) => b('plan:' + v, 'o ' + zl(v) + (i ? '' : ' <small>tylko tyle, ile brakuje</small>'))).join('')}</div>`; },
+  test: () => warTest(), niepam: () => `<h2 class="ty">Nie pamiętasz PIN-u?</h2><p>Na laptopie otwórz budżet, wejdź w Ustawienia i kliknij „Pokaż kod dla telefonu”. Zeskanuj go aparatem, a ustawisz nowy PIN. Nic nie zginie.</p><div class="sto">${b('zamknij', 'Dobrze', 'gl')}</div>`
+};
