@@ -14,16 +14,27 @@ function bezCof() { $('cofnij').hidden = true; cofF = null; }
 // Głębokość: 1 = główny ekran, 2 = okno albo ustawienia, 3 = dalej. Krok 0 = wyjście z aplikacji.
 const ZW = { ust: 'dom', ost: 'ust', wyg: 'ust', wej: 'ust', prz: 'ust', tst: 'ust', pol: 'ust', form: () => S.f && S.f.id ? 'ost' : 'dom' }, rodz = e => { const n = ZW[e]; return typeof n === 'function' ? n() : n; };
 const gleb = () => { let n = 1; for (let e = S.ek; rodz(e); e = rodz(e)) n++; return n + (S.war ? 1 : 0); };
-let cofam = 0, wyj = 0;
+let cofam = 0, wyj = 0, wyjT = 0;
+// Po wejściu odciskiem nikt jeszcze nie dotknął strony i Chrome pomija kroki dołożone do historii: cofnięcie od razu zamykało aplikację.
+// Wtedy pilnuje tego CloseWatcher, który działa bez dotknięcia. Po pierwszym dotknięciu wystarczy zwykła historia
+let straz = null, dotyk = 0, zejscie = 0;
+const bezStrazy = () => { if (straz) { const s = straz; straz = null; s.onclose = null; s.destroy(); } };
+function pilnuj() {
+  if (dotyk || straz || S.ek !== 'dom' || S.war || !('CloseWatcher' in window)) return;
+  try { straz = new CloseWatcher(); } catch (e) { straz = null; return; }
+  straz.onclose = () => { straz = null; if (S.ek !== 'dom' || S.war) return cofnij(); if ((history.state || {}).n) { zejscie = 1; history.back(); } pytajWyj(); };
+}
+function pytajWyj() { wyj = Date.now(); bezCof(); dym('Cofnij jeszcze raz, a aplikacja się zamknie'); clearTimeout(wyjT); wyjT = setTimeout(() => { dotyk = 0; hist(); pilnuj(); }, 2600); }
 function hist() { if (cofam) return; const ma = (history.state || {}).n || 0, ma2 = gleb(); if (ma2 > ma) for (let i = ma + 1; i <= ma2; i++) history.pushState({ n: i }, ''); else if (ma2 < ma) { cofam = 1; history.go(ma2 - ma); } }
 function idz(e) { const z = S.ek; S.ek = e; S.war = ''; S.bl = ''; S.pew = 0; if (z !== e) $('app').dataset.ek = ''; rys(); }
 function cofnij() { bezCof(); if (S.war) { const w = S.war; S.war = ''; S.pew = 0; if (w === 'cyfry' && S.f && S.f.szyb) S.f = null; return rys(); } const n = rodz(S.ek); if (n) { if (S.ek === 'form') S.f = null; idz(n); } }
 addEventListener('popstate', () => {
+  if (zejscie) { zejscie = 0; return; }
   if (cofam) { cofam = 0; return hist(); } if (WOLNE.includes(S.ek)) return; ruch = Date.now();
-  if (S.ek !== 'dom' || S.war) return cofnij(); wyj = Date.now(); bezCof(); dym('Cofnij jeszcze raz, a aplikacja się zamknie'); setTimeout(() => { if (Date.now() - wyj > 2500) hist(); }, 2600);
+  if (S.ek !== 'dom' || S.war) return cofnij(); pytajWyj();
 });
 const wejdz = () => { S.pin = S.pin1 = S.bl = ''; ruch = Date.now(); wyglad(); if (S.par) { const o = S.par; S.par = null; Laczenie.przyjmij(o).then(() => { idz('dom'); Siec.wyslij(); dym('Połączone od nowa'); }); return; } idz('dom'); Siec.wyslij(); };
-function zablokuj() { if (!P.pin || WOLNE.includes(S.ek)) return; S.f = null; zerk = 0; bezCof(); S.pin = ''; szer = {}; idz('pin'); $('dym').hidden = true; }
+function zablokuj() { if (!P.pin || WOLNE.includes(S.ek)) return; bezStrazy(); S.f = null; zerk = 0; bezCof(); S.pin = ''; szer = {}; idz('pin'); $('dym').hidden = true; }
 const nowy = t => { bezCof(); S.f = { typ: t, kw: '', uw: '', co: '', jak: 'karta', vat: '', szyb: 1 }; S.war = 'cyfry'; rys(); };
 const zapPam = () => Pamiec.zapisz().catch(() => dym('Nie udało się zapisać w pamięci telefonu!', 1));
 function koniec(l, f) { // f = formularz; gdy ma id, to poprawiamy wpis
@@ -34,7 +45,7 @@ function koniec(l, f) { // f = formularz; gdy ma id, to poprawiamy wpis
 }
 function wpisF(dod) { const f = S.f, o = { typ: f.typ, kw: liczba(f.kw) }; if (f.typ === 'wyplata' || f.typ === 'wplata') return o; o.jak = f.jak; o.uw = f.uw.trim(); if (f.typ === 'pryw') { o.kat = f.co === '' ? f.kat : P.ust.nazwy[f.co]; if (dod) o.dod = dod; } else { o.vat = f.co === 'pal' ? 'polowa' : f.vat; if (f.co === 'pal') o.pal = 1; } return o; }
 function usun(id) { const st = tresc(P.hist.find(x => x.id === id)); zmienWpis(id, null); zapPam(); S.war = ''; S.pew = 0; rys(); zCofnij('Usunięte: ' + zl(st.kw), () => zmienWpis(id, st, 1)); Siec.wyslij(); }
-async function palec() { if (!P.palec || zajete) return; zajete = true; try { await Palec.sprawdz(); if (S.ek === 'pin') wejdz(); } catch (e) { S.bl = 'Odcisk nie zadziałał. Spróbuj jeszcze raz albo wpisz PIN.'; if (S.ek === 'pin') rys(); } zajete = false; }
+async function palec() { if (!P.palec || zajete) return; zajete = true; try { await Palec.sprawdz(); if (S.ek === 'pin') { dotyk = 0; wejdz(); pilnuj(); } } catch (e) { S.bl = 'Odcisk nie zadziałał. Spróbuj jeszcze raz albo wpisz PIN.'; if (S.ek === 'pin') rys(); } zajete = false; }
 
 const A = {
   ...AU, wstecz: cofnij, zamknij: cofnij, niepam: () => { S.war = 'niepam'; rys(); }, palec, zablokuj,
@@ -92,5 +103,6 @@ async function start() {
   wyglad(); const o = h && Laczenie.czytaj(h); if (o) await polacz(o); else if (!P.klucz) idz('laczyc'); else if (!P.pin) idz('pin1'); else { idz('pin'); Siec.wyslij(); if (P.ust.wej === 'palec') palec(); }
   if ('serviceWorker' in navigator) try { await navigator.serviceWorker.register('sw.js'); const r = await navigator.serviceWorker.ready; r.active.postMessage('sprawdz'); } catch (e) { }
 }
+for (const z of ['pointerdown', 'keydown']) addEventListener(z, e => { if (e.key === 'Escape') return; dotyk = 1; bezStrazy(); }, true);
 addEventListener('hashchange', () => { const o = Laczenie.czytaj(location.hash); if (o && P) { history.replaceState(history.state, '', location.pathname); polacz(o); } });
 start();
