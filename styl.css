@@ -7,7 +7,7 @@ input{-webkit-user-select:text;user-select:text}
 #tel{height:100%;max-width:520px;margin:0 auto;background:var(--bg);position:relative;overflow:hidden;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 #app{flex:1;min-height:0;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px}#app>*{flex-shrink:0}
 button{font:inherit;font-weight:700;color:var(--ink);background:var(--btn);border:0;border-radius:18px;min-height:54px;padding:8px 14px;touch-action:manipulation}button:active{filter:brightness(1.25)}
-button:focus-visible,input:focus-visible{outline:3px solid var(--konto);outline-offset:2px}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--konto);outline-offset:2px}
 .gl,.wyb{background:var(--przyc);color:#0b1322}.gl small{color:inherit}
 .duzy{min-height:92px;font-size:23px;border-radius:22px;width:100%}.sz{width:100%;margin-top:12px}.li{background:none;color:var(--sz);font-weight:500;font-size:15px;min-height:44px}
 .gora{display:flex;align-items:center;gap:10px;justify-content:space-between}h1{font-size:24px;margin:0;flex:1}h2{margin:0;font-size:16px;font-weight:500;color:var(--sz)}p{margin:0}
@@ -51,3 +51,4 @@ section.kar.uch{display:flex;justify-content:space-between;align-items:center}.u
 .szd{margin-top:12px}.szd .prz{flex:2;padding:3px}#war .szd .prz button{min-height:44px;font-size:15px}#war .szd>button{min-height:50px;font-size:15px;background:none;color:var(--sz)}#war .szd .prz .wyb{background:#2f8a45;color:#fff}.szy{margin-top:10px}.szy button{border-radius:16px}.pal .tu{outline:3px solid var(--ink)}
 #cofnij{position:absolute;z-index:4;left:16px;right:16px;width:fit-content;max-width:calc(100% - 32px);margin:0 auto;background:#030617;border:2px solid var(--pom);border-radius:30px;box-shadow:0 10px 30px #000a}#cofnij.gor{top:calc(12px + env(safe-area-inset-top))}#cofnij button{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:56px;padding:6px 20px;background:none;font-weight:500;font-size:15px;max-width:100%}#cofnij span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#cofnij b{color:var(--pom);white-space:nowrap;font-size:17px}
 #app{scroll-padding-bottom:90px}@media(max-height:720px){#app{gap:10px;padding:12px 16px}.kar{padding:12px 16px}.kla button{min-height:46px;font-size:24px}.wys{font-size:34px;margin-bottom:6px}#war>div{padding:12px 16px}}
+textarea.pole{display:block;height:56px;padding:14px 16px;line-height:26px;resize:none;overflow:hidden}.wyc{display:block;margin-top:8px;min-height:60px;min-width:60%;font-size:19px}

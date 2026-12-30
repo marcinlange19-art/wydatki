@@ -1,5 +1,5 @@
 // DANE: pamięć telefonu (zaszyfrowana), kod PIN, odcisk palca i wysyłanie na Dysk Google
-const WERSJA = '1.2';
+const WERSJA = '1.3';
 const KOLORY = { konto: '#61baf5', zycie: '#5fc56a', got: '#f0a6cf', przyc: '#61baf5' };
 const UST = () => ({ kol: { ...KOLORY }, tlo: 'granat', wej: 'palec', blok: 5, cyfry: 'n', prog: 20, akcje: false, wid: 'o', ukryj: 0, nazwy: ['sklep', 'na mieście', 'inne'] });
 let P = null; // {url, klucz, pin:{sol,h}, bledy, czekaj, palec, ust, test, nr, zm, wpisy[], hist[] = ostatnie wpisy do poprawiania, stan:{0,1}, ost}

@@ -26,7 +26,7 @@ function pilnuj() {
 }
 function pytajWyj() { wyj = Date.now(); bezCof(); dym('Cofnij jeszcze raz, a aplikacja się zamknie'); clearTimeout(wyjT); wyjT = setTimeout(() => { dotyk = 0; hist(); pilnuj(); }, 2600); }
 function hist() { if (cofam) return; const ma = (history.state || {}).n || 0, ma2 = gleb(); if (ma2 > ma) for (let i = ma + 1; i <= ma2; i++) history.pushState({ n: i }, ''); else if (ma2 < ma) { cofam = 1; history.go(ma2 - ma); } }
-function idz(e) { const z = S.ek; S.ek = e; S.war = ''; S.bl = ''; S.pew = 0; if (z !== e) $('app').dataset.ek = ''; rys(); }
+function idz(e) { const z = S.ek; if (e !== 'form') pusMik(); S.ek = e; S.war = ''; S.bl = ''; S.pew = 0; if (z !== e) $('app').dataset.ek = ''; rys(); }
 function cofnij() { bezCof(); if (S.war) { const w = S.war; S.war = ''; S.pew = 0; if (w === 'cyfry' && S.f && S.f.szyb) S.f = null; return rys(); } const n = rodz(S.ek); if (n) { if (S.ek === 'form') S.f = null; idz(n); } }
 addEventListener('popstate', () => {
   if (zejscie) { zejscie = 0; return; }
@@ -65,9 +65,14 @@ const A = {
   wpis: i => { S.wp = i; S.pew = 0; S.war = 'wpis'; rys(); }, wiecej: () => { S.wiecej = !S.wiecej; rys(); }, usunW: () => { if (!S.pew) { S.pew = 1; return rys(); } usun(S.wp); }, cofOst: () => { const o = ostatnie()[0]; if (o) usun(o.id); },
   jak: v => { const st = tresc(P.hist.find(x => x.id === S.wp)); if ((st.jak === 'got') === (v === 'got')) return; zmienWpis(st.id, { ...st, jak: v }); zapPam(); rys(); zCofnij(v === 'got' ? 'Zmienione na gotówkę' : 'Zmienione na kartę', () => zmienWpis(st.id, st)); Siec.wyslij(); },
   cof: () => { if (!cofF || Date.now() - cofOd < 600) return; const f = cofF; bezCof(); f(); zapPam(); if (S.war === 'wpis' && !P.hist.some(x => x.id === S.wp)) S.war = ''; rys(); dym('Cofnięte'); Siec.wyslij(); },
+  uwCz: () => { S.f.uw = ''; const u = $('uwaga'); if (u) { u.value = ''; u.focus(); } },
   mik: () => {
     const R = window.SpeechRecognition || window.webkitSpeechRecognition, zap = t => { dym(t, 1); const u = $('uwaga'); if (u) u.focus(); }; if (!R) return zap('Użyj mikrofonu na klawiaturze'); if (!navigator.onLine) return zap('Bez internetu użyj mikrofonu na klawiaturze');
-    const r = new R(), f = S.f; r.lang = 'pl-PL'; r.interimResults = false; r.onresult = e => { if (S.f !== f) return; f.uw = (f.uw ? f.uw.trim() + ' ' : '') + e.results[0][0].transcript; f.uw = f.uw.slice(0, 60); if (S.ek === 'form') rys(); $('dym').hidden = true; }; r.onerror = e => { if (e.error !== 'aborted') zap(e.error === 'not-allowed' ? 'Chrome nie ma zgody na mikrofon. Użyj mikrofonu na klawiaturze' : e.error === 'no-speech' ? 'Nic nie usłyszałem' : 'Dyktowanie nie działa. Użyj mikrofonu na klawiaturze'); }; try { r.start(); dym('Mów teraz…'); } catch (e) { zap('Użyj mikrofonu na klawiaturze'); }
+    pusMik(); const r = new R(), f = S.f; let koniecM = 0; mikR = r; r.lang = 'pl-PL'; r.interimResults = false;
+    r.onresult = e => { koniecM = 1; const t = e.results[0][0].transcript.trim(); pusMik(); if (S.f !== f) return; if (!t) return dym('Nic nie usłyszałem', 1); f.uw = ((f.uw ? f.uw.trim() + ' ' : '') + t).slice(0, 60); if (S.ek === 'form') rys(); $('dym').hidden = true; };
+    r.onerror = e => { if (koniecM || mikR !== r) return; koniecM = 1; mikR = null; if (S.ek !== 'form') return; if (e.error === 'aborted') return void ($('dym').hidden = true); if (e.error === 'no-speech') return dym('Nic nie usłyszałem', 1); zap(e.error === 'not-allowed' ? 'Chrome nie ma zgody na mikrofon. Użyj mikrofonu na klawiaturze' : 'Dyktowanie nie działa. Użyj mikrofonu na klawiaturze'); };
+    r.onend = () => { if (koniecM || mikR !== r) return; koniecM = 1; mikR = null; if (S.ek === 'form') dym('Nic nie usłyszałem', 1); }; // Chrome bywa, że kończy bez słowa i bez błędu
+    try { r.start(); dym('Mów teraz…'); clearTimeout(dymT); } catch (e) { mikR = null; zap('Użyj mikrofonu na klawiaturze'); }
   },
   popraw: () => { const w = P.hist.find(x => x.id === S.wp), n = P.ust.nazwy.indexOf(w.kat); S.f = { id: w.id, typ: w.typ, kw: String(w.kw).replace('.', ','), uw: w.uw || '', kat: w.kat, co: w.typ === 'firm' ? (w.pal ? 'pal' : 'inne') : n < 0 ? '' : n, jak: w.jak || 'karta', vat: w.vat || '' }; idz('form'); },
   zapisz: () => {
@@ -78,6 +83,11 @@ const A = {
   },
   dodatk: () => { const f = S.f; if (f) koniec([wpisF(f.ponad)], f); }, zwieksz: () => { S.war = 'oile'; rys(); }, plan: v => { const f = S.f; if (f) koniec([{ typ: 'zwieksz', kw: +v }, wpisF()], f); }
 };
+// zwalnia mikrofon: po dyktowaniu, po powrocie do pola, po wyjściu z formularza i po zasłonięciu aplikacji
+var mikR = null; function pusMik() { const r = mikR; if (!r) return; mikR = null; try { r.abort(); } catch (e) { } if ($('dym').textContent === 'Mów teraz…') $('dym').hidden = true; }
+$('tel').addEventListener('focusin', e => { if (e.target.id === 'uwaga') pusMik(); });
+$('tel').addEventListener('mousedown', e => { if (e.target.closest('[data-a="uwCz"]')) e.preventDefault(); }); // „Wyczyść” nie chowa klawiatury
+$('tel').addEventListener('keydown', e => { if (e.target.id === 'uwaga' && e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
 // drugie szybkie stuknięcie w to samo miejsce trafiałoby w to, co właśnie pojawiło się pod palcem. Cyfry i PIN wolno stukać szybko
 let ks = { t: 0, x: 0, y: 0, a: '' }, trz = 0, bylZ = 0; const CYF = a => /^(c|pin):/.test(a);
 $('tel').addEventListener('click', e => {
@@ -88,10 +98,10 @@ $('tel').addEventListener('click', e => {
 // ukryte kwoty: widać je, dopóki trzyma się palec
 const pusc = () => { clearTimeout(trz); if (zerk) { zerk = 0; bylZ = Date.now(); rys(); } };
 $('tel').addEventListener('pointerdown', e => { ruch = Date.now(); if (S.ek === 'dom' && !S.war && P.ust.ukryj && e.target.closest('.klik')) { clearTimeout(trz); trz = setTimeout(() => { if (S.ek === 'dom' && !S.war) { zerk = 1; rys(); } }, 500); } });
-for (const z of ['pointerup', 'pointercancel', 'blur']) addEventListener(z, pusc); $('tel').addEventListener('contextmenu', e => { if (!e.target.closest('input')) e.preventDefault(); });
-$('tel').addEventListener('input', e => { ruch = Date.now(); const t = e.target; if (t.id === 'uwaga') S.f.uw = t.value; if (t.dataset.nazwa) { const v = t.value.trim(); if (v) { P.ust.nazwy[+t.dataset.nazwa] = v; Pamiec.zapisz(); } } });
+for (const z of ['pointerup', 'pointercancel', 'blur']) addEventListener(z, pusc); $('tel').addEventListener('contextmenu', e => { if (!e.target.closest('input,textarea')) e.preventDefault(); });
+$('tel').addEventListener('input', e => { ruch = Date.now(); const t = e.target; if (t.id === 'uwaga') { if (/[\r\n]/.test(t.value)) t.value = t.value.replace(/[\r\n]+/g, ' '); S.f.uw = t.value; } if (t.dataset.nazwa) { const v = t.value.trim(); if (v) { P.ust.nazwy[+t.dataset.nazwa] = v; Pamiec.zapisz(); } } });
 setInterval(() => { if (P && P.ust.blok && Date.now() - ruch > P.ust.blok * 60000) zablokuj(); }, 2000);
-addEventListener('visibilitychange', () => { if (!P) return; if (document.hidden) { if (P.ust.blok === 0) zablokuj(); return; } if (P.ust.blok && Date.now() - ruch > P.ust.blok * 60000) zablokuj(); if (S.ek === 'pin' && P.ust.wej === 'palec') palec(); else if (S.ek === 'dom') rys(); });
+addEventListener('visibilitychange', () => { if (!P) return; if (document.hidden) { pusMik(); if (P.ust.blok === 0) zablokuj(); return; } if (P.ust.blok && Date.now() - ruch > P.ust.blok * 60000) zablokuj(); if (S.ek === 'pin' && P.ust.wej === 'palec') palec(); else if (S.ek === 'dom') rys(); });
 Siec.naZmiane(() => { if (S.ek === 'dom' && !S.war && !zerk) rys(); }); addEventListener('online', () => S.ek === 'dom' && rys());
 async function polacz(o) { // kod z laptopa. Ten sam klucz = to ten sam budżet, więc wolno ustawić nowy PIN
   if (P.klucz && P.pin && o.klucz !== P.klucz) { S.par = o; return idz('inny'); }
