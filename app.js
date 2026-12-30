@@ -12,7 +12,7 @@ function bezCof() { $('cofnij').hidden = true; cofF = null; }
 
 // --- przycisk cofania w telefonie. Każde wejście głębiej dokłada w przeglądarce jeden krok, zawsze po stuknięciu, bo inaczej Chrome taki krok pomija.
 // Głębokość: 1 = główny ekran, 2 = okno albo ustawienia, 3 = dalej. Krok 0 = wyjście z aplikacji.
-const ZW = { ust: 'dom', ost: 'ust', wyg: 'ust', wej: 'ust', prz: 'ust', tst: 'ust', pol: 'ust', form: () => S.f && S.f.id ? 'ost' : 'dom' }, rodz = e => { const n = ZW[e]; return typeof n === 'function' ? n() : n; };
+const ZW = { ust: 'dom', ost: 'ust', wyg: 'ust', widk: 'ust', wej: 'ust', prz: 'ust', tst: 'ust', pol: 'ust', form: () => S.f && S.f.id ? 'ost' : 'dom' }, rodz = e => { const n = ZW[e]; return typeof n === 'function' ? n() : n; };
 const gleb = () => { let n = 1; for (let e = S.ek; rodz(e); e = rodz(e)) n++; return n + (S.war ? 1 : 0); };
 let cofam = 0, wyj = 0, wyjT = 0;
 // Po wejściu odciskiem nikt jeszcze nie dotknął strony i Chrome pomija kroki dołożone do historii: cofnięcie od razu zamykało aplikację.

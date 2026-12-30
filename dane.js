@@ -1,7 +1,7 @@
 // DANE: pamięć telefonu (zaszyfrowana), kod PIN, odcisk palca i wysyłanie na Dysk Google
-const WERSJA = '1.3.1';
-const KOLORY = { konto: '#61baf5', zycie: '#5fc56a', got: '#f0a6cf', przyc: '#61baf5' };
-const UST = () => ({ kol: { ...KOLORY }, tlo: 'granat', wej: 'palec', blok: 5, cyfry: 'n', prog: 20, akcje: false, wid: 'o', ukryj: 0, nazwy: ['sklep', 'na mieście', 'inne'] });
+const WERSJA = '1.4';
+const KOLORY = { konto: '#61baf5', firma: '#4fd1c5', zycie: '#5fc56a', got: '#f0a6cf', przyc: '#61baf5' };
+const UST = () => ({ kol: { ...KOLORY }, tlo: 'granat', wej: 'palec', blok: 5, cyfry: 'n', prog: 20, wid: 'o', ukryj: 0, nazwy: ['sklep', 'na mieście', 'inne'] });
 let P = null; // {url, klucz, pin:{sol,h}, bledy, czekaj, palec, ust, test, nr, zm, wpisy[], hist[] = ostatnie wpisy do poprawiania, stan:{0,1}, ost}
 const te = new TextEncoder(), td = new TextDecoder(), r2 = v => Math.round(v * 100) / 100;
 const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, ''), un = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
@@ -67,7 +67,7 @@ const Siec = (() => {
 
 // --- liczby na górę: ostatni stan z laptopa minus to, czego laptop jeszcze nie policzył
 function licz() {
-  const s = P.stan[P.test ? 1 : 0] || P.stan[0]; if (!s) return null; const m = dzis().slice(0, 7), ten = m === s.m, w = { konto: s.konto, debet: s.debet || 0, plan: ten ? s.plan : s.planN || 0, wyd: ten ? s.wyd : 0, dod: ten ? s.dod || 0 : 0, got: s.got, portfel: s.portfel, akcje: s.akcje, kiedy: s.kiedy, bylo: s.got };
+  const s = P.stan[P.test ? 1 : 0] || P.stan[0]; if (!s) return null; const m = dzis().slice(0, 7), ten = m === s.m, w = { konto: s.konto, debet: s.debet || 0, firma: s.firma, odl: odlozone(s), plan: ten ? s.plan : s.planN || 0, wyd: ten ? s.wyd : 0, dod: ten ? s.dod || 0 : 0, got: s.got, portfel: s.portfel, kiedy: s.kiedy, bylo: s.got };
   const ef = (q, z) => { // z: 1 = wpis działa, -1 = przestaje działać (poprawiony albo usunięty)
     const g = q.jak === 'got', wm = q.data.slice(0, 7) === m, kw = z * q.kw; if (q.typ === 'zwieksz') { if (wm) w.plan += kw; return; }
     if (q.typ === 'wyplata' || q.typ === 'wplata') { const y = q.typ === 'wyplata' ? kw : -kw; w.portfel += y; w.got += y; if (w.konto != null) w.konto -= y; return; }
