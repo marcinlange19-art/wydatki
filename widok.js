@@ -13,7 +13,7 @@ function widok() { // lista kafelków: [{k, n, on}]
   for (const o of odl) if (!u.kol[o.k]) { u.kol[o.k] = KOL_O.find(c => !Object.values(u.kol).includes(c)) || KOL_O[0]; wyglad(); }
   return W.map(([k, on]) => ({ k, on, n: STALE_W[k] || (odl.find(o => o.k === k) || {}).n })).filter(q => q.n);
 }
-EU.widk = () => nagl('Widok') + `<p><small>Przytrzymaj kafelek i przesuń go w górę albo w dół. Tak samo będzie na głównym ekranie.</small></p><div id="kafle">${widok().map(q => `<div class="kfl" data-k="${q.k}"><i style="background:${P.ust.kol[q.k]}"></i><span>${esc(q.n)}</span>${b('wlW:' + q.k, q.on ? 'ON' : 'OFF', q.on ? 'wl' : '', `aria-pressed="${!!q.on}" aria-label="${esc(q.n)}"`)}</div>`).join('')}</div>`;
+E.widk = () => nagl('Widok') + `<p><small>Przytrzymaj kafelek i przesuń go w górę albo w dół. Tak samo będzie na głównym ekranie.</small></p><div id="kafle">${widok().map(q => `<div class="kfl" data-k="${q.k}"><i style="background:${P.ust.kol[q.k]}"></i><span>${esc(q.n)}</span>${b('wlW:' + q.k, q.on ? 'ON' : 'OFF', q.on ? 'wl' : '', `aria-pressed="${!!q.on}" aria-label="${esc(q.n)}"`)}</div>`).join('')}</div>`;
 AU.wlW = k => { const q = P.ust.widok.find(x => x[0] === k); q[1] = q[1] ? 0 : 1; zapU(); };
 
 // --- przesuwanie: 0,3 s przytrzymania, wcześniejszy ruch palca to zwykłe przewijanie
@@ -24,7 +24,7 @@ $('tel').addEventListener('touchstart', e => { pusW(); const el = e.target.close
 $('tel').addEventListener('touchmove', e => {
   if (!chw) return; const y = e.touches[0].clientY, c = chw; ruch = Date.now(); if (!c.jest) { if (Math.hypot(y - c.y, e.touches[0].clientX - c.x) > 8) { clearTimeout(c.t); chw = null; } return; }
   e.preventDefault(); let d = y - c.y;
-  for (;;) { const n = d > 0 ? c.el.nextElementSibling : c.el.previousElementSibling; if (!n) { d = Math.max(-12, Math.min(12, d)); break; } const sk = Math.abs(n.offsetTop - c.el.offsetTop); if (Math.abs(d) < sk / 2) break; if (d > 0) { n.after(c.el); c.y += sk; } else { n.before(c.el); c.y -= sk; } d = y - c.y; }
+  for (;;) { const n = d > 0 ? c.el.nextElementSibling : c.el.previousElementSibling; if (!n) { d = Math.max(-12, Math.min(12, d)); break; } const sk = Math.abs(n.offsetTop - c.el.offsetTop); if (Math.abs(d) <= sk / 2) break; /* równo pół = zostaje, inaczej kafelki zamieniałyby się bez końca */ if (d > 0) { n.after(c.el); c.y += sk; } else { n.before(c.el); c.y -= sk; } d = y - c.y; }
   c.el.style.transform = `translateY(${d}px)`;
 }, { passive: false });
 for (const z of ['touchend', 'touchcancel']) $('tel').addEventListener(z, pusW);
