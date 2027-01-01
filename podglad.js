@@ -39,10 +39,10 @@ Object.assign(AU, {
   zwinP: k => { const z = ustP().zw; z[k] = z[k] ? 0 : 1; Pamiec.zapisz(); rys(); }, dolP: k => { const q = ustP().dol; q[k] = q[k] ? 0 : 1; Pamiec.zapisz(); rys(); }
 });
 
-// --- przesuwanie kafli: jak w Widoku, ale kafle mają różne wysokości. Przy ukrytych kwotach palec na kwocie służy do zerkania
+// --- przesuwanie kafli: jak w Widoku, ale kafle mają różne wysokości. Przy ukrytych kwotach kafle stoją, a przytrzymanie służy tylko do zerkania
 let chwP = null;
 const pusP = () => { if (!chwP) return; clearTimeout(chwP.t); const c = chwP; chwP = null; if (!c.jest) return; bylZ = Date.now(); if (S.ek !== 'pod') return; ustP().kol = [...document.querySelectorAll('.ruch')].map(x => x.dataset.kf); Pamiec.zapisz(); rys(); };
-$('tel').addEventListener('touchstart', e => { pusP(); const el = S.ek === 'pod' && e.target.closest('.ruch'); if (!el || e.touches.length > 1 || (P.ust.ukryjP && e.target.closest('.klik'))) return; const c = chwP = { el, y: e.touches[0].clientY, x: e.touches[0].clientX, jest: 0 }; c.t = setTimeout(() => { if (chwP === c && el.isConnected) { c.jest = 1; el.classList.add('wreku'); } }, 300); }, { passive: true });
+$('tel').addEventListener('touchstart', e => { pusP(); const el = S.ek === 'pod' && e.target.closest('.ruch'); if (!el || e.touches.length > 1 || P.ust.ukryjP) return; const c = chwP = { el, y: e.touches[0].clientY, x: e.touches[0].clientX, jest: 0 }; c.t = setTimeout(() => { if (chwP === c && el.isConnected) { c.jest = 1; el.classList.add('wreku'); } }, 300); }, { passive: true });
 $('tel').addEventListener('touchmove', e => {
   if (!chwP) return; const y = e.touches[0].clientY, c = chwP; ruch = Date.now(); if (!c.jest) { if (Math.hypot(y - c.y, e.touches[0].clientX - c.x) > 8) { clearTimeout(c.t); chwP = null; } return; }
   e.preventDefault(); let d = y - c.y;

@@ -33,10 +33,10 @@ function pozycje(w) {
     zycie: () => ({ i: 'k2', n: w.zost < 0 ? 'Na życie, ponad plan' : 'Na życie', v: Math.abs(w.zost), k: kz, p: kz === 'cz' ? 1 : w.plan ? w.zost / w.plan : 0, o: `z ${kw(w.plan)} na ten miesiąc${w.dod ? `, <b>dodatkowo ${kw(w.dod)}</b>` : ''}` }),
     got: () => ({ i: 'k3', n: 'Gotówka', v: w.got, k: 'got', p: w.got / Math.max(1, w.bylo, w.got), o: `w portfelu ${kw(w.portfel)}` })
   };
-  return widok().filter(q => q.on).map(q => { if (C[q.k]) return C[q.k](); const o = w.odl.find(x => x.k === q.k) || { v: 0 }; return { i: 'k_' + q.k, n: esc(q.n), v: o.v, k: q.k, p: o.v > 0 ? 1 : 0, o: '' }; });
+  return widok().filter(q => q.on).map(q => { if (C[q.k]) return { ...C[q.k](), w: q.k }; const o = w.odl.find(x => x.k === q.k) || { v: 0 }; return { w: q.k, i: 'k_' + q.k, n: esc(q.n), v: o.v, k: q.k, p: o.v > 0 ? 1 : 0, o: '' }; });
 }
 function kwoty(w, wid = P.ust.wid, wzor) {
-  const l = pozycje(w), ob = l.some(q => q.i === 'k1') && l.some(q => q.i === 'k4'), x = q => wzor ? 'class="kl"' : 'class="kl klik"', id = q => wzor ? '' : `id="${q.i}"`, v = q => q.brak ? '–' : kw(q.v), kr = q => q.n.replace(', ponad plan', ' −'), pa = q => pas((wzor ? wid : '') + q.i, q.p, q.k);
+  const l = pozycje(w), ob = l.some(q => q.i === 'k1') && l.some(q => q.i === 'k4'), x = q => wzor ? 'class="kl"' : `class="kl klik" data-k="${q.w}"`, id = q => wzor ? '' : `id="${q.i}"`, v = q => q.brak ? '–' : kw(q.v), kr = q => q.n.replace(', ponad plan', ' −'), pa = q => pas((wzor ? wid : '') + q.i, q.p, q.k);
   if (!l.length) return '';
   if (wid === 'l') return `<div class="wl3">${l.map(q => `<div ${x(q)}><small>${kr(q)}</small><b ${id(q)}>${v(q)}</b>${pa(q)}</div>`).join('')}</div>`;
   if (wid === 'p') return `<div class="wp">${l.map(q => `<div ${x(q)}><span>${ob ? duza(kr(q).replace('Konto ', '')) : kr(q).replace(' prywatne', '')}</span>${pa(q)}<b ${id(q)}>${v(q)}</b></div>`).join('')}</div>`;

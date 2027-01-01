@@ -16,14 +16,19 @@ function widok() { // lista kafelków: [{k, n, on}]
 E.widk = () => nagl('Widok') + `<p><small>Przytrzymaj kafelek i przesuń go w górę albo w dół. Tak samo będzie na głównym ekranie.</small></p><div id="kafle">${widok().map(q => `<div class="kfl" data-k="${q.k}"><i style="background:${P.ust.kol[q.k]}"></i><span>${esc(q.n)}</span>${b('wlW:' + q.k, q.on ? 'ON' : 'OFF', q.on ? 'wl' : '', `aria-pressed="${!!q.on}" aria-label="${esc(q.n)}"`)}</div>`).join('')}</div>`;
 AU.wlW = k => { const q = P.ust.widok.find(x => x[0] === k); q[1] = q[1] ? 0 : 1; zapU(); };
 
-// --- przesuwanie: 0,3 s przytrzymania, wcześniejszy ruch palca to zwykłe przewijanie
+// --- przesuwanie: 0,3 s przytrzymania, wcześniejszy ruch palca to zwykłe przewijanie. Działa w Widoku i na głównym ekranie, gdy kwoty nie są ukryte
 let chw = null;
-const pusW = () => { if (!chw) return; clearTimeout(chw.t); const c = chw; chw = null; if (!c.jest) return; c.el.classList.remove('wreku'); c.el.style.transform = ''; bylZ = Date.now(); if (S.ek !== 'widk') return;
-  const nowa = [...document.querySelectorAll('.kfl')].map(x => x.dataset.k), W = P.ust.widok, wid = new Set(nowa), kol = nowa.map(k => W.find(q => q[0] === k)); let i = 0; P.ust.widok = W.map(q => wid.has(q[0]) ? kol[i++] : q); zapU(); };
-$('tel').addEventListener('touchstart', e => { pusW(); const el = e.target.closest('.kfl'); if (!el || e.touches.length > 1) return; const c = chw = { el, y: e.touches[0].clientY, x: e.touches[0].clientX, jest: 0 }; c.t = setTimeout(() => { if (chw === c && el.isConnected) { c.jest = 1; el.classList.add('wreku'); } }, 300); }, { passive: true });
+const pusW = () => { if (!chw) return; clearTimeout(chw.t); const c = chw; chw = null; if (!c.jest) return; c.el.classList.remove('wreku'); c.el.style.transform = ''; bylZ = Date.now(); if (S.ek !== 'widk' && S.ek !== 'dom') return;
+  const nowa = [...document.querySelectorAll('.kfl,.klik[data-k]')].map(x => x.dataset.k), W = P.ust.widok, wid = new Set(nowa), kol = nowa.map(k => W.find(q => q[0] === k)); let i = 0; P.ust.widok = W.map(q => wid.has(q[0]) ? kol[i++] : q); zapU(); };
+$('tel').addEventListener('touchstart', e => { pusW(); const el = e.target.closest(S.ek === 'dom' && !P.ust.ukryj && !S.war ? '.klik[data-k]' : '.kfl'); if (!el || e.touches.length > 1) return; const c = chw = { el, y: e.touches[0].clientY, x: e.touches[0].clientX, jest: 0, obok: !!el.closest('.wl3,.wk') }; c.t = setTimeout(() => { if (chw === c && el.isConnected) { c.jest = 1; el.classList.add('wreku'); } }, 300); }, { passive: true });
 $('tel').addEventListener('touchmove', e => {
   if (!chw) return; const y = e.touches[0].clientY, c = chw; ruch = Date.now(); if (!c.jest) { if (Math.hypot(y - c.y, e.touches[0].clientX - c.x) > 8) { clearTimeout(c.t); chw = null; } return; }
   e.preventDefault(); let d = y - c.y;
+  if (c.obok) { // linijka i kółka stoją obok siebie: kafel wchodzi tam, gdzie jest palec
+    const x = e.touches[0].clientX, n = [...c.el.parentNode.children].find(q => { const r = q.getBoundingClientRect(); return q !== c.el && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; });
+    if (n) { const l = c.el.offsetLeft, t = c.el.offsetTop; if (c.el.compareDocumentPosition(n) & 4) n.after(c.el); else n.before(c.el); c.x += c.el.offsetLeft - l; c.y += c.el.offsetTop - t; }
+    c.el.style.transform = `translate(${x - c.x}px,${y - c.y}px)`; return;
+  }
   for (;;) { const n = d > 0 ? c.el.nextElementSibling : c.el.previousElementSibling; if (!n) { d = Math.max(-12, Math.min(12, d)); break; } const sk = Math.abs(n.offsetTop - c.el.offsetTop); if (Math.abs(d) <= sk / 2) break; /* równo pół = zostaje, inaczej kafelki zamieniałyby się bez końca */ if (d > 0) { n.after(c.el); c.y += sk; } else { n.before(c.el); c.y -= sk; } d = y - c.y; }
   c.el.style.transform = `translateY(${d}px)`;
 }, { passive: false });

@@ -95,14 +95,14 @@ $('tel').addEventListener('click', e => {
   if (e.detail) { const szy = t - ks.t < 400 && Math.hypot(e.clientX - ks.x, e.clientY - ks.y) < 40, cy = CYF(a) && CYF(ks.a); ks = { t, x: e.clientX, y: e.clientY, a }; if (szy && !cy) return; }
   if (t - bylZ < 400 || (cofF && t - cofOd < 600)) return; if (x) { const [f, ...r] = a.split(':'); A[f](...r); } else if (e.target.id === 'war') cofnij(); else hist();
 });
-// ukryte kwoty: widać je, dopóki trzyma się palec
+// ukryte kwoty: widać je, dopóki trzyma się palec. Działa w dowolnym miejscu poza guzikami. Kafle przesuwa się tylko przy odkrytych kwotach
 const pusc = () => { clearTimeout(trz); if (zerk) { zerk = 0; bylZ = Date.now(); rys(); } };
-$('tel').addEventListener('pointerdown', e => { ruch = Date.now(); if ((S.ek === 'dom' || S.ek === 'pod') && !S.war && ukryte() && e.target.closest('.klik')) { clearTimeout(trz); trz = setTimeout(() => { if ((S.ek === 'dom' || S.ek === 'pod') && !S.war) { zerk = 1; rys(); } }, 500); } });
+$('tel').addEventListener('pointerdown', e => { ruch = Date.now(); if ((S.ek === 'dom' || S.ek === 'pod') && !S.war && ukryte() && !e.target.closest(S.ek === 'pod' ? '.prze' : 'button')) { clearTimeout(trz); trz = setTimeout(() => { if ((S.ek === 'dom' || S.ek === 'pod') && !S.war) { zerk = 1; rys(); } }, 500); } });
 for (const z of ['pointerup', 'pointercancel', 'blur']) addEventListener(z, pusc); $('tel').addEventListener('contextmenu', e => { if (!e.target.closest('input,textarea')) e.preventDefault(); });
 $('tel').addEventListener('input', e => { ruch = Date.now(); const t = e.target; if (t.id === 'uwaga') { if (/[\r\n]/.test(t.value)) t.value = t.value.replace(/[\r\n]+/g, ' '); S.f.uw = t.value; } if (t.dataset.nazwa) { const v = t.value.trim(); if (v) { P.ust.nazwy[+t.dataset.nazwa] = v; Pamiec.zapisz(); } } });
 setInterval(() => { if (P && P.ust.blok && Date.now() - ruch > P.ust.blok * 60000) zablokuj(); }, 2000);
 addEventListener('visibilitychange', () => { if (!P) return; if (document.hidden) { pusMik(); if (P.ust.blok === 0) zablokuj(); return; } if (P.ust.blok && Date.now() - ruch > P.ust.blok * 60000) zablokuj(); if (S.ek === 'pin' && P.ust.wej === 'palec') palec(); else odsw(); });
-const odsw = () => { if ((S.ek === 'dom' || S.ek === 'pod') && !S.war && !zerk && !chwP) rys(); }; // nowe liczby na ekran, ale nie pod palcem
+const odsw = () => { if ((S.ek === 'dom' || S.ek === 'pod') && !S.war && !zerk && !chwP && !chw) rys(); }; // nowe liczby na ekran, ale nie pod palcem
 Siec.naZmiane(odsw); addEventListener('online', odsw);
 async function polacz(o) { // kod z laptopa. Ten sam klucz = to ten sam budżet, więc wolno ustawić nowy PIN
   if (P.klucz && P.pin && o.klucz !== P.klucz) { S.par = o; return idz('inny'); }
