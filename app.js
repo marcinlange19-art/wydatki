@@ -49,7 +49,7 @@ function koniec(l, f) { // f = formularz; gdy ma id, to poprawiamy wpis
 }
 function wpisF(dod) { const f = S.f, o = { typ: f.typ, kw: liczba(f.kw) }; if (f.typ === 'wyplata' || f.typ === 'wplata') { if (f.gdzie) o.gdzie = f.gdzie; return o; } o.jak = f.jak; o.uw = f.uw.trim(); if (f.typ === 'pryw') { o.kat = f.co === '' ? f.kat : P.ust.nazwy[f.co]; if (dod) o.dod = dod; } else { o.vat = f.co === 'pal' ? 'polowa' : f.vat; if (f.co === 'pal') o.pal = 1; } return o; }
 function usun(id) { const st = tresc(P.hist.find(x => x.id === id)); zmienWpis(id, null); zapPam(); S.war = ''; S.pew = 0; rys(); zCofnij('Usunięte: ' + zl(st.kw), () => zmienWpis(id, st, 1)); Siec.wyslij(); }
-async function palec() { if (!P.palec || zajete) return; zajete = true; try { await Palec.sprawdz(); if (S.ek === 'pin') { dotyk = 0; wejdz(); pilnuj(); } } catch (e) { S.bl = 'Odcisk nie zadziałał. Spróbuj jeszcze raz albo wpisz PIN.'; if (S.ek === 'pin') rys(); } zajete = false; }
+async function palec() { if (!P.palec || zajete) return; zajete = true; try { await Palec.sprawdz(); if (S.ek === 'pin') { dotyk = 0; wejdz(); pilnuj(); } } catch (e) { S.bl = 'Odcisk nie zadziałał. Stuknij „Odblokuj odciskiem” albo wpisz PIN.'; if (S.ek === 'pin') rys(); } zajete = false; }
 
 const A = {
   ...AU, wstecz: cofnij, zamknij: cofnij, niepam: () => { S.war = 'niepam'; rys(); }, palec, zablokuj,
