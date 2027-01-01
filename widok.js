@@ -1,6 +1,6 @@
 // WIDOK: które kwoty są na głównym ekranie i w jakiej kolejności. P.ust.widok = [[klucz, 0 albo 1], ...]
 // Pozycje z Odłożonych (oprócz gotówki) przychodzą z laptopa, klucz `o_numer`. Nowa wchodzi wyłączona na koniec. Usunięta znika z listy, ale jej ustawienie zostaje, gdyby wróciła
-const STALE_W = { konto: 'Konto prywatne', firma: 'Konto firmowe', zycie: 'Na życie', got: 'Gotówka' }, KOL_O = ['#c9a2f2', '#f2d65c', '#ffb59e', '#a5a8ff', '#a3d65c', '#e58bb8', '#d9c2a0'];
+const STALE_W = { konto: 'Konto prywatne', firma: 'Konto firmowe', zycie: 'Na życie', got: 'Odłożona gotówka' }, KOL_O = ['#c9a2f2', '#f2d65c', '#ffb59e', '#a5a8ff', '#a3d65c', '#e58bb8', '#d9c2a0'];
 const stanW = () => P.stan[P.test ? 1 : 0] || P.stan[0];
 // laptop sprzed 1.23 przysyła tylko jedną sumę „akcje”
 const odlozone = s => !s ? [] : Array.isArray(s.odl) ? s.odl.filter(o => /^[\w-]+$/.test(o.id)).map(o => ({ k: 'o_' + o.id, n: String(o.n), v: +o.kw || 0 })) : [{ k: 'akcje', n: 'Akcje', v: s.akcje || 0 }];

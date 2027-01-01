@@ -1,5 +1,5 @@
 // DANE: pamięć telefonu (zaszyfrowana), kod PIN, odcisk palca i wysyłanie na Dysk Google
-const WERSJA = '1.10'; // ten sam numer wpisz w index.html, po nim telefon poznaje nową wersję
+const WERSJA = '1.11'; // ten sam numer wpisz w index.html, po nim telefon poznaje nową wersję
 const KOLORY = { konto: '#61baf5', firma: '#4fd1c5', zycie: '#5fc56a', got: '#f0a6cf', przyc: '#61baf5' };
 const UST = () => ({ kol: { ...KOLORY }, tlo: 'granat', wej: 'palec', blok: 5, cyfry: 'n', prog: 20, wid: 'o', ukryj: 0, nazwy: ['sklep', 'na mieście', 'inne'] });
 let P = null; // {url, klucz, pin:{sol,h}, bledy, czekaj, palec, ust, test, nr, zm, wpisy[], hist[] = ostatnie wpisy do poprawiania, stan:{0,1}, ost}
@@ -67,18 +67,19 @@ const Siec = (() => {
 
 // --- liczby na górę: ostatni stan z laptopa minus to, czego laptop jeszcze nie policzył
 function licz(mm) { // mm = miesiąc, za który liczyć „Na życie”; bez niego dzisiejszy. prz = ile od stanu z laptopa przeszło przez konto prywatne, wyp = wypłaty z bankomatu
-  const s = P.stan[P.test ? 1 : 0] || P.stan[0]; if (!s) return null; const m = mm || dzis().slice(0, 7), ten = m === s.m, w = { prz: 0, wyp: 0, konto: s.konto, debet: s.debet || 0, firma: s.firma, odl: odlozone(s), plan: ten ? s.plan : s.planN || 0, wyd: ten ? s.wyd : 0, dod: ten ? s.dod || 0 : 0, got: s.got, portfel: s.portfel, kiedy: s.kiedy, bylo: s.got };
+  const s = P.stan[P.test ? 1 : 0] || P.stan[0]; if (!s) return null; const m = mm || dzis().slice(0, 7), ten = m === s.m, w = { prz: 0, wyp: 0, konto: s.konto, debet: s.debet || 0, firma: s.firma, odl: odlozone(s), plan: ten ? s.plan : s.planN || 0, wyd: ten ? s.wyd : 0, dod: ten ? s.dod || 0 : 0, got: s.got, portfel: s.portfel, pfo: s.pfo, kiedy: s.kiedy, bylo: s.got };
+  const pfo = s.pfo, pl = !pfo || pfo.licz; // pfo: laptop ma portfel, licz = czy jest w gotówce, odl = czy jest też odłożona gotówka. Zakup schodzi tylko z portfela, najwyżej do zera
   const ef = (q, z) => { // z: 1 = wpis działa, -1 = przestaje działać (poprawiony albo usunięty)
     const g = q.jak === 'got', wm = q.data.slice(0, 7) === m, kw = z * q.kw; if (q.typ === 'zwieksz') { if (wm) w.plan += kw; return; }
-    if (q.typ === 'wyplata' || q.typ === 'wplata') { const y = q.typ === 'wyplata' ? kw : -kw; w.portfel += y; w.got += y; w.prz -= y; if (q.typ === 'wyplata') w.wyp += kw; if (w.konto != null) w.konto -= y; return; }
-    if (g) { w.got -= kw; w.portfel = Math.max(0, w.portfel - kw); } else { w.prz -= kw; if (w.konto != null) w.konto -= kw; }
+    if (q.typ === 'wyplata' || q.typ === 'wplata') { const y = q.typ === 'wyplata' ? kw : -kw; if (pfo && q.gdzie === 'odl') w.got += y; else { w.portfel += y; if (pl) w.got += y; } w.prz -= y; if (q.typ === 'wyplata') w.wyp += kw; if (w.konto != null) w.konto -= y; return; }
+    if (g) { const po = Math.max(0, w.portfel - kw); if (!pfo) w.got -= kw; else if (pl) w.got += po - w.portfel; w.portfel = po; } else { w.prz -= kw; if (w.konto != null) w.konto -= kw; }
     if (q.typ === 'pryw' && wm) { const dd = z * (q.dod || 0); w.wyd += kw - dd; w.dod += dd; }
   };
   for (const q of P.wpisy) { if (q.wci || s.wci.includes(q.id) || (q.t && !P.test)) continue; if (q.typ !== 'zmiana') ef(q, 1); else { if (q.stare) ef(q.stare, -1); if (q.nowe) ef(q.nowe, 1); } }
-  for (const k in w) if (typeof w[k] === 'number') w[k] = r2(w[k]); w.zost = r2(w.plan - w.wyd); return w;
+  for (const k in w) if (typeof w[k] === 'number') w[k] = r2(w[k]); w.zost = r2(w.plan - w.wyd); w.odlG = r2(w.got - (pl ? w.portfel : 0)); return w;
 }
 // --- wpisy i ich poprawianie. Wysłanego wpisu nie da się zmienić na Dysku, więc idzie za nim osobny wpis `zmiana` {cel, usun | nowe, wroc}
-let nrW = 0; const ILE_HIST = 40; var POLA_W = ['id', 'typ', 'kw', 'jak', 'uw', 'kat', 'vat', 'pal', 'dod', 'data', 'ts', 't'];
+let nrW = 0; const ILE_HIST = 40; var POLA_W = ['id', 'typ', 'kw', 'jak', 'gdzie', 'uw', 'kat', 'vat', 'pal', 'dod', 'data', 'ts', 't'];
 function tresc(w) { const o = {}; for (const k of POLA_W) if (w[k] !== undefined) o[k] = w[k]; return o; }
 function dodajWpis(o) { const w = { id: Date.now().toString(36) + (nrW++ % 1296).toString(36).padStart(2, '0') + [...los(5)].map(x => (x % 36).toString(36)).join(''), ts: new Date().toISOString(), data: dzis(), ...o, t: P.test ? 1 : 0, wys: 0 }; P.wpisy.push(w); if (w.typ !== 'zmiana' && w.typ !== 'zwieksz') { P.hist.push(tresc(w)); const l = P.hist.filter(h => !h.t === !w.t); if (l.length > ILE_HIST) P.hist.splice(P.hist.indexOf(l[0]), 1); } /* wpisy z testu nie wypychają prawdziwych */ return w; }
 const ostatnie = () => P.hist.filter(w => !w.t === !P.test).sort((a, b) => a.ts < b.ts ? 1 : -1);

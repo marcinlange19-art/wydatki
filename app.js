@@ -38,7 +38,8 @@ addEventListener('popstate', () => {
 });
 const wejdz = () => { S.pin = S.pin1 = S.bl = ''; ruch = Date.now(); wyglad(); if (S.par) { const o = S.par; S.par = null; Laczenie.przyjmij(o).then(() => { idz('dom'); Siec.wyslij(); dym('Połączone od nowa'); }); return; } idz('dom'); Siec.wyslij(); };
 function zablokuj() { if (!P.pin || WOLNE.includes(S.ek)) return; bezStrazy(); S.f = null; koniecT(); zerk = 0; bezCof(); S.pin = ''; szer = {}; idz('pin'); $('dym').hidden = true; }
-const nowy = t => { bezCof(); S.f = { typ: t, kw: '', uw: '', co: '', jak: 'karta', vat: '', szyb: 1 }; S.war = 'cyfry'; rys(); };
+const maOdl = () => { const s = licz(); return !!(s && s.pfo && s.pfo.odl); }; // jest i portfel, i odłożona gotówka, więc przy wypłacie i wpłacie jest wybór
+const nowy = t => { bezCof(); S.f = { typ: t, kw: '', uw: '', co: '', jak: 'karta', vat: '', szyb: 1, gdzie: maOdl() && (t === 'wyplata' || t === 'wplata') ? 'odl' : '' }; S.war = 'cyfry'; rys(); };
 const zapPam = () => Pamiec.zapisz().catch(() => dym('Nie udało się zapisać w pamięci telefonu!', 1));
 function koniec(l, f) { // f = formularz; gdy ma id, to poprawiamy wpis
   S.f = null; const o = l[l.length - 1];
@@ -46,7 +47,7 @@ function koniec(l, f) { // f = formularz; gdy ma id, to poprawiamy wpis
   else { const w = l.map(dodajWpis); zapPam(); idz('dom'); zCofnij(opisW(o), () => { for (const x of w) zmienWpis(x.id, null); }); }
   Siec.wyslij();
 }
-function wpisF(dod) { const f = S.f, o = { typ: f.typ, kw: liczba(f.kw) }; if (f.typ === 'wyplata' || f.typ === 'wplata') return o; o.jak = f.jak; o.uw = f.uw.trim(); if (f.typ === 'pryw') { o.kat = f.co === '' ? f.kat : P.ust.nazwy[f.co]; if (dod) o.dod = dod; } else { o.vat = f.co === 'pal' ? 'polowa' : f.vat; if (f.co === 'pal') o.pal = 1; } return o; }
+function wpisF(dod) { const f = S.f, o = { typ: f.typ, kw: liczba(f.kw) }; if (f.typ === 'wyplata' || f.typ === 'wplata') { if (f.gdzie) o.gdzie = f.gdzie; return o; } o.jak = f.jak; o.uw = f.uw.trim(); if (f.typ === 'pryw') { o.kat = f.co === '' ? f.kat : P.ust.nazwy[f.co]; if (dod) o.dod = dod; } else { o.vat = f.co === 'pal' ? 'polowa' : f.vat; if (f.co === 'pal') o.pal = 1; } return o; }
 function usun(id) { const st = tresc(P.hist.find(x => x.id === id)); zmienWpis(id, null); zapPam(); S.war = ''; S.pew = 0; rys(); zCofnij('Usunięte: ' + zl(st.kw), () => zmienWpis(id, st, 1)); Siec.wyslij(); }
 async function palec() { if (!P.palec || zajete) return; zajete = true; try { await Palec.sprawdz(); if (S.ek === 'pin') { dotyk = 0; wejdz(); pilnuj(); } } catch (e) { S.bl = 'Odcisk nie zadziałał. Spróbuj jeszcze raz albo wpisz PIN.'; if (S.ek === 'pin') rys(); } zajete = false; }
 
@@ -64,7 +65,7 @@ const A = {
   cyfry: () => { S.war = 'cyfry'; rys(); },
   c: c => { let k = S.f.kw; if (c === 'x') k = k.slice(0, -1); else if (c === ',') { if (!k.includes(',')) k = (k || '0') + ','; } else if (!/,\d\d$/.test(k) && (k.includes(',') || k.length < 6)) k = k === '0' ? c : k + c; S.f.kw = k; rys(); },
   u: (k, v) => { S.f[k] = v; if (k === 'co') S.f.vat = ''; rys(); }, uwR: () => { S.f.uwR = !S.f.uwR; rys(); const u = $('uwaga'); if (u) { u.focus(); u.scrollIntoView({ block: 'center' }); } },
-  szj: v => { S.f.jak = v; rys(); }, szw: () => { S.f.szyb = 0; idz('form'); }, szy: v => { const f = S.f; if (!liczba(f.kw)) return dym('Najpierw wpisz kwotę', 1); f.co = v; if (v === 'inne' && f.typ === 'firm') return A.szw(); A.zapisz(); },
+  gdzie: v => { S.f.gdzie = v; rys(); }, szj: v => { S.f.jak = v; rys(); }, szw: () => { S.f.szyb = 0; idz('form'); }, szy: v => { const f = S.f; if (!liczba(f.kw)) return dym('Najpierw wpisz kwotę', 1); f.co = v; if (v === 'inne' && f.typ === 'firm') return A.szw(); A.zapisz(); },
   wpis: i => { S.wp = i; S.pew = 0; S.war = 'wpis'; rys(); }, wiecej: () => { S.wiecej = !S.wiecej; rys(); }, usunW: () => { if (!S.pew) { S.pew = 1; return rys(); } usun(S.wp); }, cofOst: () => { const o = ostatnie()[0]; if (o) usun(o.id); },
   jak: v => { const st = tresc(P.hist.find(x => x.id === S.wp)); if ((st.jak === 'got') === (v === 'got')) return; zmienWpis(st.id, { ...st, jak: v }); zapPam(); rys(); zCofnij(v === 'got' ? 'Zmienione na gotówkę' : 'Zmienione na kartę', () => zmienWpis(st.id, st)); Siec.wyslij(); },
   cof: () => { if (!cofF || Date.now() - cofOd < 600) return; const f = cofF; bezCof(); f(); zapPam(); if (S.war === 'wpis' && !P.hist.some(x => x.id === S.wp)) S.war = ''; rys(); dym('Cofnięte'); Siec.wyslij(); },
@@ -77,10 +78,10 @@ const A = {
     r.onend = () => { if (koniecM || mikR !== r) return; koniecM = 1; mikR = null; if (S.ek === 'form') dym('Nic nie usłyszałem', 1); }; // Chrome bywa, że kończy bez słowa i bez błędu
     try { r.start(); dym('Mów teraz…'); clearTimeout(dymT); } catch (e) { mikR = null; zap('Użyj mikrofonu na klawiaturze'); }
   },
-  popraw: () => { const w = P.hist.find(x => x.id === S.wp), n = P.ust.nazwy.indexOf(w.kat); S.f = { id: w.id, typ: w.typ, kw: String(w.kw).replace('.', ','), uw: w.uw || '', kat: w.kat, co: w.typ === 'firm' ? (w.pal ? 'pal' : 'inne') : n < 0 ? '' : n, jak: w.jak || 'karta', vat: w.vat || '' }; idz('form'); },
+  popraw: () => { const w = P.hist.find(x => x.id === S.wp), n = P.ust.nazwy.indexOf(w.kat); S.f = { id: w.id, typ: w.typ, kw: String(w.kw).replace('.', ','), uw: w.uw || '', kat: w.kat, co: w.typ === 'firm' ? (w.pal ? 'pal' : 'inne') : n < 0 ? '' : n, jak: w.jak || 'karta', vat: w.vat || '', gdzie: w.gdzie || (maOdl() && (w.typ === 'wyplata' || w.typ === 'wplata') ? 'pf' : '') }; idz('form'); },
   zapisz: () => {
     const f = S.f; if (!f) return; const k = liczba(f.kw), l = licz(), wy = f.typ === 'pryw' || f.typ === 'firm', st = f.id && P.hist.find(x => x.id === f.id);
-    const z = !k ? 'Wpisz kwotę' : wy && f.co === '' && !(f.id && f.kat) ? 'Wybierz, na co' : f.typ === 'firm' && f.co !== 'pal' && !f.vat ? 'Wybierz VAT' : f.typ === 'wplata' && l && k > r2(l.portfel + (st ? st.kw : 0)) ? 'W portfelu jest tylko ' + zl(l.portfel) : ''; if (z) return dym(z, 1); f.kw = f.kw.replace(/,$/, '');
+    const z = !k ? 'Wpisz kwotę' : wy && f.co === '' && !(f.id && f.kat) ? 'Wybierz, na co' : f.typ === 'firm' && f.co !== 'pal' && !f.vat ? 'Wybierz VAT' : f.typ === 'wplata' && l && k > r2((f.gdzie === 'odl' ? l.odlG : l.portfel) + (st && (st.gdzie === 'odl') === (f.gdzie === 'odl') ? st.kw : 0)) ? (f.gdzie === 'odl' ? 'W odłożonej gotówce jest tylko ' + zl(l.odlG) : 'W portfelu jest tylko ' + zl(l.portfel)) : ''; if (z) return dym(z, 1); f.kw = f.kw.replace(/,$/, '');
     if (f.typ === 'pryw' && l && l.plan > 0 && !(st && st.data.slice(0, 7) !== dzis().slice(0, 7))) { f.mial = Math.max(0, r2(l.zost + (st ? st.kw - (st.dod || 0) : 0))); const p = r2(k - f.mial); if (p > 0 && !(st && st.kw === k)) { f.ponad = p; S.war = 'ponad'; return rys(); } if (st && st.kw === k && st.dod) return koniec([wpisF(st.dod)], f); }
     koniec([wpisF()], f);
   },
