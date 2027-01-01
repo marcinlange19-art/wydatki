@@ -1,7 +1,7 @@
 // APLIKACJA: kliknięcia, blokada, start
 const EP = ['pin', 'pin1', 'pin2'], WOLNE = ['czek', 'laczyc', 'inny', 'odcisk', ...EP]; // ekrany bez blokady i bez kwot
 function rys() {
-  const a = $('app'), w = $('war'), y = a.scrollTop, ten = a.dataset.ek === S.ek; a.dataset.ek = S.ek; a.className = (EP.includes(S.ek) ? 'pin' : '') + (P && P.ust.ukryj && !zerk ? ' ukr' : ''); a.innerHTML = E[S.ek](); a.scrollTop = ten ? y : 0; w.hidden = !S.war; w.innerHTML = S.war ? `<div role="dialog" aria-modal="true">${W[S.war]()}</div>` : ''; a.inert = !!S.war;
+  const a = $('app'), w = $('war'), y = a.scrollTop, ten = a.dataset.ek === S.ek; a.dataset.ek = S.ek; a.className = (EP.includes(S.ek) ? 'pin' : '') + (S.ek === 'pod' ? ' pod_' : '') + (P && ukryte() ? ' ukr' : ''); a.innerHTML = E[S.ek](); a.scrollTop = ten ? y : 0; w.hidden = !S.war; w.innerHTML = S.war ? `<div role="dialog" aria-modal="true">${W[S.war]()}</div>` : ''; a.inert = !!S.war;
   $('pas').innerHTML = P && P.test && !WOLNE.includes(S.ek) ? '<div class="testp">TRYB TESTOWY</div>' : ''; a.querySelectorAll('[data-p]').forEach(i => { i.offsetWidth; szer[i.dataset.p] = i.dataset.w; i.style.width = i.dataset.w + '%'; }); hist();
 }
 function dym(t, zle) { const d = $('dym'); d.textContent = t; d.className = zle ? 'zle' : ''; d.hidden = false; clearTimeout(dymT); dymT = setTimeout(() => d.hidden = true, 2600); }
@@ -12,7 +12,7 @@ function bezCof() { $('cofnij').hidden = true; cofF = null; }
 
 // --- przycisk cofania w telefonie. Każde wejście głębiej dokłada w przeglądarce jeden krok, zawsze po stuknięciu, bo inaczej Chrome taki krok pomija.
 // Głębokość: 1 = główny ekran, 2 = okno albo ustawienia, 3 = dalej. Krok 0 = wyjście z aplikacji.
-const ZW = { ust: 'dom', ost: 'ust', wyg: 'ust', widk: 'ust', wej: 'ust', prz: 'ust', tst: 'ust', pol: 'ust', form: () => S.f && S.f.id ? 'ost' : 'dom' }, rodz = e => { const n = ZW[e]; return typeof n === 'function' ? n() : n; };
+const ZW = { ust: 'dom', pod: 'dom', ost: 'ust', wyg: 'ust', widk: 'ust', wej: 'ust', prz: 'ust', tst: 'ust', pol: 'ust', form: () => S.f && S.f.id ? 'ost' : 'dom' }, rodz = e => { const n = ZW[e]; return typeof n === 'function' ? n() : n; };
 const gleb = () => { let n = 1; for (let e = S.ek; rodz(e); e = rodz(e)) n++; return n + (S.war ? 1 : 0); };
 let cofam = 0, wyj = 0, wyjT = 0;
 // Po wejściu odciskiem nikt jeszcze nie dotknął strony i Chrome pomija kroki dołożone do historii: cofnięcie od razu zamykało aplikację.
@@ -97,12 +97,13 @@ $('tel').addEventListener('click', e => {
 });
 // ukryte kwoty: widać je, dopóki trzyma się palec
 const pusc = () => { clearTimeout(trz); if (zerk) { zerk = 0; bylZ = Date.now(); rys(); } };
-$('tel').addEventListener('pointerdown', e => { ruch = Date.now(); if (S.ek === 'dom' && !S.war && P.ust.ukryj && e.target.closest('.klik')) { clearTimeout(trz); trz = setTimeout(() => { if (S.ek === 'dom' && !S.war) { zerk = 1; rys(); } }, 500); } });
+$('tel').addEventListener('pointerdown', e => { ruch = Date.now(); if ((S.ek === 'dom' || S.ek === 'pod') && !S.war && ukryte() && e.target.closest('.klik')) { clearTimeout(trz); trz = setTimeout(() => { if ((S.ek === 'dom' || S.ek === 'pod') && !S.war) { zerk = 1; rys(); } }, 500); } });
 for (const z of ['pointerup', 'pointercancel', 'blur']) addEventListener(z, pusc); $('tel').addEventListener('contextmenu', e => { if (!e.target.closest('input,textarea')) e.preventDefault(); });
 $('tel').addEventListener('input', e => { ruch = Date.now(); const t = e.target; if (t.id === 'uwaga') { if (/[\r\n]/.test(t.value)) t.value = t.value.replace(/[\r\n]+/g, ' '); S.f.uw = t.value; } if (t.dataset.nazwa) { const v = t.value.trim(); if (v) { P.ust.nazwy[+t.dataset.nazwa] = v; Pamiec.zapisz(); } } });
 setInterval(() => { if (P && P.ust.blok && Date.now() - ruch > P.ust.blok * 60000) zablokuj(); }, 2000);
-addEventListener('visibilitychange', () => { if (!P) return; if (document.hidden) { pusMik(); if (P.ust.blok === 0) zablokuj(); return; } if (P.ust.blok && Date.now() - ruch > P.ust.blok * 60000) zablokuj(); if (S.ek === 'pin' && P.ust.wej === 'palec') palec(); else if (S.ek === 'dom') rys(); });
-Siec.naZmiane(() => { if (S.ek === 'dom' && !S.war && !zerk) rys(); }); addEventListener('online', () => S.ek === 'dom' && rys());
+addEventListener('visibilitychange', () => { if (!P) return; if (document.hidden) { pusMik(); if (P.ust.blok === 0) zablokuj(); return; } if (P.ust.blok && Date.now() - ruch > P.ust.blok * 60000) zablokuj(); if (S.ek === 'pin' && P.ust.wej === 'palec') palec(); else odsw(); });
+const odsw = () => { if ((S.ek === 'dom' || S.ek === 'pod') && !S.war && !zerk && !chwP) rys(); }; // nowe liczby na ekran, ale nie pod palcem
+Siec.naZmiane(odsw); addEventListener('online', odsw);
 async function polacz(o) { // kod z laptopa. Ten sam klucz = to ten sam budżet, więc wolno ustawić nowy PIN
   if (P.klucz && P.pin && o.klucz !== P.klucz) { S.par = o; return idz('inny'); }
   await Laczenie.przyjmij(o); idz('pin1'); Siec.wyslij();

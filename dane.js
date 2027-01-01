@@ -1,5 +1,5 @@
 // DANE: pamięć telefonu (zaszyfrowana), kod PIN, odcisk palca i wysyłanie na Dysk Google
-const WERSJA = '1.4';
+const WERSJA = '1.5';
 const KOLORY = { konto: '#61baf5', firma: '#4fd1c5', zycie: '#5fc56a', got: '#f0a6cf', przyc: '#61baf5' };
 const UST = () => ({ kol: { ...KOLORY }, tlo: 'granat', wej: 'palec', blok: 5, cyfry: 'n', prog: 20, wid: 'o', ukryj: 0, nazwy: ['sklep', 'na mieście', 'inne'] });
 let P = null; // {url, klucz, pin:{sol,h}, bledy, czekaj, palec, ust, test, nr, zm, wpisy[], hist[] = ostatnie wpisy do poprawiania, stan:{0,1}, ost}
@@ -15,7 +15,7 @@ const Pamiec = (() => { // klucza K nie da się wyjąć z telefonu, a na nim zas
   async function wczytaj() {
     K = await baza(s => s.get('klucz')); if (!K) { K = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); await baza(s => s.put(K, 'klucz')); }
     const d = await baza(s => s.get('dane')); let p = null; if (d) p = JSON.parse(td.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.iv }, K, d.c)));
-    P = { url: '', klucz: '', pin: null, bledy: 0, czekaj: 0, palec: null, test: 0, nr: 0, zm: null, wpisy: [], hist: null, stan: {}, ost: '', ...(p || {}) }; if (!P.hist) P.hist = P.wpisy.filter(w => w.typ !== 'zwieksz').map(tresc); const u = UST(); P.ust = { ...u, ...(P.ust || {}), kol: { ...u.kol, ...((P.ust || {}).kol || {}) } }; // nowa wersja dokłada nowe ustawienia, a wybrane zostają
+    P = { url: '', klucz: '', pin: null, bledy: 0, czekaj: 0, palec: null, test: 0, nr: 0, zm: null, wpisy: [], hist: null, stan: {}, ost: '', ...(p || {}) }; if (!P.hist) P.hist = P.wpisy.filter(w => w.typ !== 'zwieksz').map(tresc); const u = UST(); P.ust = { ...u, ukryjP: (P.ust || {}).ukryj || 0, ...(P.ust || {}), kol: { ...u.kol, ...((P.ust || {}).kol || {}) } }; // nowa wersja dokłada nowe ustawienia, a wybrane zostają
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
   }
   return { wczytaj, zapisz };
@@ -66,12 +66,12 @@ const Siec = (() => {
 })();
 
 // --- liczby na górę: ostatni stan z laptopa minus to, czego laptop jeszcze nie policzył
-function licz() {
-  const s = P.stan[P.test ? 1 : 0] || P.stan[0]; if (!s) return null; const m = dzis().slice(0, 7), ten = m === s.m, w = { konto: s.konto, debet: s.debet || 0, firma: s.firma, odl: odlozone(s), plan: ten ? s.plan : s.planN || 0, wyd: ten ? s.wyd : 0, dod: ten ? s.dod || 0 : 0, got: s.got, portfel: s.portfel, kiedy: s.kiedy, bylo: s.got };
+function licz(mm) { // mm = miesiąc, za który liczyć „Na życie”; bez niego dzisiejszy. prz = ile od stanu z laptopa przeszło przez konto prywatne, wyp = wypłaty z bankomatu
+  const s = P.stan[P.test ? 1 : 0] || P.stan[0]; if (!s) return null; const m = mm || dzis().slice(0, 7), ten = m === s.m, w = { prz: 0, wyp: 0, konto: s.konto, debet: s.debet || 0, firma: s.firma, odl: odlozone(s), plan: ten ? s.plan : s.planN || 0, wyd: ten ? s.wyd : 0, dod: ten ? s.dod || 0 : 0, got: s.got, portfel: s.portfel, kiedy: s.kiedy, bylo: s.got };
   const ef = (q, z) => { // z: 1 = wpis działa, -1 = przestaje działać (poprawiony albo usunięty)
     const g = q.jak === 'got', wm = q.data.slice(0, 7) === m, kw = z * q.kw; if (q.typ === 'zwieksz') { if (wm) w.plan += kw; return; }
-    if (q.typ === 'wyplata' || q.typ === 'wplata') { const y = q.typ === 'wyplata' ? kw : -kw; w.portfel += y; w.got += y; if (w.konto != null) w.konto -= y; return; }
-    if (g) { w.got -= kw; w.portfel = Math.max(0, w.portfel - kw); } else if (w.konto != null) w.konto -= kw;
+    if (q.typ === 'wyplata' || q.typ === 'wplata') { const y = q.typ === 'wyplata' ? kw : -kw; w.portfel += y; w.got += y; w.prz -= y; if (q.typ === 'wyplata') w.wyp += kw; if (w.konto != null) w.konto -= y; return; }
+    if (g) { w.got -= kw; w.portfel = Math.max(0, w.portfel - kw); } else { w.prz -= kw; if (w.konto != null) w.konto -= kw; }
     if (q.typ === 'pryw' && wm) { const dd = z * (q.dod || 0); w.wyd += kw - dd; w.dod += dd; }
   };
   for (const q of P.wpisy) { if (q.wci || s.wci.includes(q.id) || (q.t && !P.test)) continue; if (q.typ !== 'zmiana') ef(q, 1); else { if (q.stare) ef(q.stare, -1); if (q.nowe) ef(q.nowe, 1); } }

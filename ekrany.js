@@ -22,7 +22,8 @@ const vatN = { caly: 'cały', polowa: 'połowa', brak: 'nie odliczam' }, nazwaW 
 const dzienW = w => { const t = new Date(), x = dzis(t); t.setDate(t.getDate() - 1); return w.data === x ? 'dziś' : w.data === dzis(t) ? 'wczoraj' : new Date(w.data + 'T12:00').toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' }); };
 
 // --- kwoty na głównym ekranie: okna, linijka, paski albo kółka
-const kw = t => P.ust.ukryj && !zerk ? '<span class="zas" aria-label="kwota ukryta">8 888 zł</span>' : zl(t); // pod rozmazaniem nie ma prawdziwych cyfr
+const ukryte = () => !!(S.ek === 'pod' ? P.ust.ukryjP : P.ust.ukryj) && !zerk; // główny ekran i podgląd budżetu ukrywa się osobno
+const kw = t => ukryte() ? '<span class="zas" aria-label="kwota ukryta">8 888 zł</span>' : zl(t); // pod rozmazaniem nie ma prawdziwych cyfr
 function pozycje(w) {
   const u = P.ust, po = w.dod > 0 && w.zost <= 0, kz = w.zost < 0 || po ? 'cz' : w.zost < w.plan * u.prog / 100 ? 'pom' : 'zycie', F = w.firma;
   const kon = (i, k, n, v, deb, brak) => { const uz = v == null ? 0 : r2(deb - v); return v == null ? { i, n, brak: 1, o: brak, k, p: 0 } : { i, n, v, k: v < 0 ? 'cz' : k, p: v / Math.max(1, deb, v), o: v < 0 ? (deb ? 'limit debetu przekroczony' : 'na minusie') : !deb ? '' : uz > 0 ? `używasz ${kw(uz)} z debetu` : 'debetu nie używasz' }; };
@@ -52,7 +53,7 @@ const E = {
   pin1: () => ekPin('Ustaw PIN', 'Taki sam jak w budżecie na laptopie, 6 cyfr'), pin2: () => ekPin('Powtórz PIN', 'Jeszcze raz te same cyfry'),
   pin: () => ekPin('Wydatki', P.test ? 'TRYB TESTOWY' : 'Wpisz PIN', P.palec && P.ust.wej === 'palec') + b('niepam', 'Nie pamiętam PIN-u', 'li'),
   odcisk: () => `<div class="sro"><h1>Wchodzić odciskiem palca?</h1><p>PIN zostaje jako zapas, na przykład gdy masz mokre ręce.</p><div class="sto">${b('palecWl', 'Włącz odcisk palca', 'gl')}${b('palecNie', 'Wystarczy PIN')}</div></div>`,
-  dom: () => { const w = licz(); return `<div class="gora">${plakietka()}<small class="wer">v${WERSJA}</small>${b('ust', ik('ust'), 'ik', 'aria-label="Ustawienia"')}</div>${w ? kwoty(w) + `<small class="st">stan z laptopa: ${kiedy(w.kiedy)}, wpisy odjęte</small>` : '<div class="kar"><h2>Czekam na liczby z laptopa</h2><p>Otwórz budżet na laptopie, a pokażą się tu same. Wydatki możesz już wpisywać.</p></div>'}<div class="dol dwa">${b('dodaj', 'Dodaj wydatek', 'duzy gl')}${b('gotowka', 'Gotówka', 'duzy')}</div>`; },
+  dom: () => { const w = licz(); return `<div class="gora">${plakietka()}<small class="wer">v${WERSJA}</small>${b('ust', ik('ust'), 'ik', 'aria-label="Ustawienia"')}</div>${w ? kwoty(w) + `<small class="st">stan z laptopa: ${kiedy(w.kiedy)}, wpisy odjęte</small>` : '<div class="kar"><h2>Czekam na liczby z laptopa</h2><p>Otwórz budżet na laptopie, a pokażą się tu same. Wydatki możesz już wpisywać.</p></div>'}<div class="dol dwa">${b('podglad', 'Podgląd budżetu', 'pb')}${b('dodaj', 'Dodaj wydatek', 'duzy gl')}${b('gotowka', 'Gotówka', 'duzy')}</div>`; },
   ost: () => { const l = ostatnie(), v = l.slice(0, S.wiecej ? ILE_HIST : 5), o = l[0]; return nagl('Ostatnie wpisy') + (o ? b('cofOst', `<span>↩ Cofnij ostatni<small>${esc(opisW(o))}</small></span>`, 'poz') : '<p>Nic tu jeszcze nie ma. Pokażą się wpisy z tego telefonu.</p>') + `<div>${o ? '<small>Stuknij wpis, żeby go zmienić.</small>' : ''}${v.map(kafW).join('')}${l.length > 5 ? zw('wiecej', S.wiecej ? 'Zwiń' : `Pokaż wcześniejsze: ${l.length - 5}`, S.wiecej) : ''}</div>`; },
   form: () => {
     const f = S.f, w = (k, v, t) => wl(`u:${k}:${v}`, t, String(f[k]) === String(v)), g = f.typ === 'wyplata' || f.typ === 'wplata', l = licz(), tyt = { pryw: 'Wydatek prywatny', firm: 'Wydatek firmowy', wyplata: 'Wypłata z bankomatu', wplata: 'Wpłata na konto' }[f.typ];
