@@ -1,5 +1,5 @@
 // DANE: pamięć telefonu (zaszyfrowana), kod PIN, odcisk palca i wysyłanie na Dysk Google
-const WERSJA = '1.7'; // ten sam numer wpisz w index.html, po nim telefon poznaje nową wersję
+const WERSJA = '1.8'; // ten sam numer wpisz w index.html, po nim telefon poznaje nową wersję
 const KOLORY = { konto: '#61baf5', firma: '#4fd1c5', zycie: '#5fc56a', got: '#f0a6cf', przyc: '#61baf5' };
 const UST = () => ({ kol: { ...KOLORY }, tlo: 'granat', wej: 'palec', blok: 5, cyfry: 'n', prog: 20, wid: 'o', ukryj: 0, nazwy: ['sklep', 'na mieście', 'inne'] });
 let P = null; // {url, klucz, pin:{sol,h}, bledy, czekaj, palec, ust, test, nr, zm, wpisy[], hist[] = ostatnie wpisy do poprawiania, stan:{0,1}, ost}
@@ -80,7 +80,7 @@ function licz(mm) { // mm = miesiąc, za który liczyć „Na życie”; bez nie
 // --- wpisy i ich poprawianie. Wysłanego wpisu nie da się zmienić na Dysku, więc idzie za nim osobny wpis `zmiana` {cel, usun | nowe, wroc}
 let nrW = 0; const ILE_HIST = 40; var POLA_W = ['id', 'typ', 'kw', 'jak', 'uw', 'kat', 'vat', 'pal', 'dod', 'data', 'ts', 't'];
 function tresc(w) { const o = {}; for (const k of POLA_W) if (w[k] !== undefined) o[k] = w[k]; return o; }
-function dodajWpis(o) { const w = { id: Date.now().toString(36) + (nrW++ % 1296).toString(36).padStart(2, '0') + [...los(5)].map(x => (x % 36).toString(36)).join(''), ts: new Date().toISOString(), data: dzis(), ...o, t: P.test ? 1 : 0, wys: 0 }; P.wpisy.push(w); if (w.typ !== 'zmiana' && w.typ !== 'zwieksz') { P.hist.push(tresc(w)); if (P.hist.length > ILE_HIST) P.hist.shift(); } return w; }
+function dodajWpis(o) { const w = { id: Date.now().toString(36) + (nrW++ % 1296).toString(36).padStart(2, '0') + [...los(5)].map(x => (x % 36).toString(36)).join(''), ts: new Date().toISOString(), data: dzis(), ...o, t: P.test ? 1 : 0, wys: 0 }; P.wpisy.push(w); if (w.typ !== 'zmiana' && w.typ !== 'zwieksz') { P.hist.push(tresc(w)); const l = P.hist.filter(h => !h.t === !w.t); if (l.length > ILE_HIST) P.hist.splice(P.hist.indexOf(l[0]), 1); } /* wpisy z testu nie wypychają prawdziwych */ return w; }
 const ostatnie = () => P.hist.filter(w => !w.t === !P.test).sort((a, b) => a.ts < b.ts ? 1 : -1);
 function zmienWpis(id, nowe, wroc) { // nowe = cała nowa treść albo null, gdy usuwamy. wroc = przywracamy usunięty
   const hi = P.hist.findIndex(x => x.id === id), w = P.wpisy.find(x => x.id === id), h = P.hist[hi] || (w && tresc(w)), swiezy = w && !w.wys && !w.prob;
