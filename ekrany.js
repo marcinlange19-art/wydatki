@@ -24,24 +24,26 @@ const dzienW = w => { const t = new Date(), x = dzis(t); t.setDate(t.getDate() -
 // --- kwoty na głównym ekranie, zawsze w jednej ramce: lista, linijka, paski albo kółka
 const ukryte = () => !!(S.ek === 'pod' ? P.ust.ukryjP : P.ust.ukryj) && !zerk; // główny ekran i podgląd budżetu ukrywa się osobno
 const kw = t => ukryte() ? '<span class="zas" aria-label="kwota ukryta">8 888 zł</span>' : zl(t); // pod rozmazaniem nie ma prawdziwych cyfr
+const nzyc = (w, k) => `<small class="nzy ${k}">${w.zost < 0 ? `na życie: <span>${kw(-w.zost)}</span> ponad plan` : `w tym na życie: <span>${kw(w.zost)}</span>`}${w.dod ? `, dodatkowo <span>${kw(w.dod)}</span>` : ''}</small>`;
 function pozycje(w) {
   const u = P.ust, po = w.dod > 0 && w.zost <= 0, kz = w.zost < 0 || po ? 'cz' : w.zost < w.plan * u.prog / 100 ? 'pom' : 'zycie', F = w.firma;
   const kon = (i, k, n, v, deb, brak) => { const uz = v == null ? 0 : r2(deb - v); return v == null ? { i, n, brak: 1, o: brak, k, p: 0 } : { i, n, v, k: v < 0 ? 'cz' : k, p: v / Math.max(1, deb, v), o: v < 0 ? (deb ? 'limit debetu przekroczony' : 'na minusie') : !deb ? '' : uz > 0 ? `używasz ${kw(uz)} z debetu` : 'debetu nie używasz' }; };
-  const C = {
-    konto: () => kon('k1', 'konto', 'Konto prywatne', w.konto, w.debet, 'Na laptopie dodaj konto prywatne w Ustawieniach.'),
+  // „Na życie” to część konta prywatnego, więc jest napisem pod nim. Osobno stoi tylko, gdy laptop nie ma tego konta
+  const razemZ = w.konto != null, C = {
+    konto: () => ({ ...kon('k1', 'konto', 'Konto prywatne', w.konto, w.debet, 'Na laptopie dodaj konto prywatne w Ustawieniach.'), zy: razemZ && w.plan && widok().some(q => q.k === 'zycie' && q.on) ? nzyc(w, kz) : '' }),
     firma: () => kon('k4', 'firma', 'Konto firmowe', F ? F.dost : null, F ? F.debet : 0, F === undefined ? 'Czekam na kwotę z laptopa.' : F ? 'Na laptopie wpisz stan konta firmowego.' : 'Na laptopie nie ma osobnego konta firmowego.'),
     zycie: () => ({ i: 'k2', n: w.zost < 0 ? 'Na życie, ponad plan' : 'Na życie', v: Math.abs(w.zost), k: kz, p: kz === 'cz' ? 1 : w.plan ? w.zost / w.plan : 0, o: `z ${kw(w.plan)} na ten miesiąc${w.dod ? `, <b>dodatkowo ${kw(w.dod)}</b>` : ''}` }),
     got: () => ({ i: 'k3', n: 'Gotówka', v: w.got, k: 'got', p: w.got / Math.max(1, w.bylo, w.got), o: w.got < 0 ? BRAK_B : `w portfelu ${kw(w.portfel)}` })
   };
-  return widok().filter(q => q.on).map(q => { if (C[q.k]) return { ...C[q.k](), w: q.k }; const o = w.odl.find(x => x.k === q.k) || { v: 0 }; return { w: q.k, i: 'k_' + q.k, n: esc(q.n), v: o.v, k: q.k, p: o.v > 0 ? 1 : 0, o: '' }; });
+  return widok().filter(q => q.on && !(q.k === 'zycie' && razemZ)).map(q => { if (C[q.k]) return { ...C[q.k](), w: q.k }; const o = w.odl.find(x => x.k === q.k) || { v: 0 }; return { w: q.k, i: 'k_' + q.k, n: esc(q.n), v: o.v, k: q.k, p: o.v > 0 ? 1 : 0, o: '' }; });
 }
 function kwoty(w, wid = P.ust.wid, wzor) {
   const l = pozycje(w), ob = l.some(q => q.i === 'k1') && l.some(q => q.i === 'k4'), x = q => wzor ? 'class="kl"' : `class="kl klik" data-k="${q.w}"`, id = q => wzor ? '' : `id="${q.i}"`, v = q => q.brak ? '–' : kw(q.v), kr = q => q.n.replace(', ponad plan', ' −'), pa = q => pas((wzor ? wid : '') + q.i, q.p, q.k);
   if (!l.length) return ''; const br = !wzor && l.some(q => q.w === 'got' && q.v < 0) ? `<small class="brb">Gotówka: ${BRAK_B}</small>` : ''; // w liście ten napis jest pod kwotą
-  if (wid === 'l') return `<div class="wl3">${l.map(q => `<div ${x(q)}><small>${kr(q)}</small><b ${id(q)}>${v(q)}</b>${pa(q)}</div>`).join('')}${br}</div>`;
-  if (wid === 'p') return `<div class="wp">${l.map(q => `<div ${x(q)}><span>${ob ? duza(kr(q).replace('Konto ', '')) : kr(q).replace(' prywatne', '')}</span>${pa(q)}<b ${id(q)}>${v(q)}</b></div>`).join('')}${br}</div>`;
-  if (wid === 'k') return `<div class="wk">${l.map(q => `<div ${x(q)}><div class="ob"><i class="kol" style="background:conic-gradient(var(--${q.k}) ${Math.max(0, Math.min(100, q.p * 100))}%,var(--btn) 0)"></i><b ${id(q)}>${v(q)}</b></div><small>${kr(q)}</small></div>`).join('')}${br}</div>`;
-  return `<div class="wo">${l.map(q => `<div ${x(q)}><div class="w"><h2>${q.n}</h2><div class="kw" ${id(q)} style="color:var(--${q.k})">${v(q)}</div></div>${pa(q)}${q.o ? `<small>${q.o}</small>` : ''}</div>`).join('')}</div>`;
+  if (wid === 'l') return `<div class="wl3">${l.map(q => `<div ${x(q)}><small>${kr(q)}</small><b ${id(q)}>${v(q)}</b>${pa(q)}${q.zy || ''}</div>`).join('')}${br}</div>`;
+  if (wid === 'p') return `<div class="wp">${l.map(q => `<div ${x(q)}><span>${ob ? duza(kr(q).replace('Konto ', '')) : kr(q).replace(' prywatne', '')}</span>${pa(q)}<b ${id(q)}>${v(q)}</b>${q.zy || ''}</div>`).join('')}${br}</div>`;
+  if (wid === 'k') return `<div class="wk">${l.map(q => `<div ${x(q)}><div class="ob"><i class="kol" style="background:conic-gradient(var(--${q.k}) ${Math.max(0, Math.min(100, q.p * 100))}%,var(--btn) 0)"></i><b ${id(q)}>${v(q)}</b></div><small>${kr(q)}</small>${q.zy || ''}</div>`).join('')}${br}</div>`;
+  return `<div class="wo">${l.map(q => `<div ${x(q)}><div class="w"><h2>${q.n}</h2><div class="kw" ${id(q)} style="color:var(--${q.k})">${v(q)}</div></div>${pa(q)}${q.o ? `<small>${q.o}</small>` : ''}${q.zy || ''}</div>`).join('')}</div>`;
 }
 const PRZYK = { konto: 3152.3, debet: 5000, plan: 2000, zost: 1653, dod: 0, got: 1820.7, bylo: 2200, portfel: 320.7, firma: { dost: 1240, debet: 0 }, odl: [] }; // wzory w ustawieniach, zanim przyjdą liczby z laptopa
 
