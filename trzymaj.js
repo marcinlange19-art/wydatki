@@ -1,7 +1,7 @@
 // PRZYTRZYMANIE PALCA. Główny ekran i podgląd budżetu działają tak samo:
 // kwoty widoczne: przytrzymany kafel otwiera Widok (co ma być widać, ON/OFF). Kwoty ukryte: przytrzymanie pokazuje kwoty, a przesunięcie palca bez puszczania przesuwa kafel
 // Na listach w Widoku przytrzymany kafelek od razu się przesuwa
-const GDZIE = { dom: { sel: '.klik[data-k]', widok: 'widk', nie: 'button' }, pod: { sel: '.ruch', widok: 'widp', nie: '.prze' } };
+const GDZIE = { dom: { sel: '.klik[data-k]', widok: 'widk', nie: 'button' }, pod: { sel: '.ruch', widok: 'widp', nie: '.prze,.pyt' } };
 let chw = null, trz = 0, pal = null, wz = null, otw = 0; // chw = kafel w ruchu, pal = gdzie jest palec przed upływem czasu, wz = kafel gotowy do przesunięcia, otw = właśnie otwarty Widok
 const klK = el => el.dataset.k || el.dataset.kf, wszK = s => [...document.querySelectorAll('#app ' + s)];
 const ulozK = (l, nowa) => { let i = 0; return l.map(k => nowa.includes(k) ? nowa[i++] : k); }; // wyłączone pozycje zostają na swoich miejscach
