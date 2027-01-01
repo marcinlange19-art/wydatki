@@ -34,7 +34,8 @@ function pozycje(w) {
     konto: () => ({ ...kon('k1', 'konto', 'Konto prywatne', w.konto, w.debet, 'Na laptopie dodaj konto prywatne w Ustawieniach.'), zy: razemZ && w.plan && widok().some(q => q.k === 'zycie' && q.on) ? nzyc(w, kz) : '' }),
     firma: () => kon('k4', 'firma', 'Konto firmowe', F ? F.dost : null, F ? F.debet : 0, F === undefined ? 'Czekam na kwotę z laptopa.' : F ? 'Na laptopie wpisz stan konta firmowego.' : 'Na laptopie nie ma osobnego konta firmowego.'),
     zycie: () => ({ i: 'k2', n: w.zost < 0 ? 'Na życie, ponad plan' : 'Na życie', v: Math.abs(w.zost), k: kz, p: kz === 'cz' ? 1 : w.plan ? w.zost / w.plan : 0, o: `z ${kw(w.plan)} na ten miesiąc${w.dod ? `, <b>dodatkowo ${kw(w.dod)}</b>` : ''}` }),
-    got: () => ({ i: 'k3', n: 'Odłożona gotówka', v: w.got, k: 'got', p: w.got / Math.max(1, w.bylo, w.got), o: w.got < 0 ? BRAK_B : w.pfo && (!w.pfo.licz || !w.pfo.odl) ? '' : `w tym portfel: ${kw(w.portfel)}` })
+    got: () => ({ i: 'k3', n: 'Odłożona gotówka', v: w.gotK, k: 'got', p: w.gotK / Math.max(1, w.bylo, w.gotK), o: w.gotK < 0 ? BRAK_B : w.pfo && (w.pfo.os || !w.pfo.licz || !w.pfo.odl) ? '' : `w tym portfel: ${kw(w.portfel)}` }),
+    pf: () => ({ i: 'k5', n: 'Portfel', v: w.portfel, k: 'pf', p: w.portfel > 0 ? 1 : 0, o: '' })
   };
   return widok().filter(q => q.on && !(q.k === 'zycie' && razemZ)).map(q => { if (C[q.k]) return { ...C[q.k](), w: q.k }; const o = w.odl.find(x => x.k === q.k) || { v: 0 }; return { w: q.k, i: 'k_' + q.k, n: esc(q.n), v: o.v, k: q.k, p: o.v > 0 ? 1 : 0, o: '' }; });
 }

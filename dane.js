@@ -1,6 +1,6 @@
 // DANE: pamięć telefonu (zaszyfrowana), kod PIN, odcisk palca i wysyłanie na Dysk Google
-const WERSJA = '1.12'; // ten sam numer wpisz w index.html, po nim telefon poznaje nową wersję
-const KOLORY = { konto: '#61baf5', firma: '#4fd1c5', zycie: '#5fc56a', got: '#f0a6cf', przyc: '#61baf5' };
+const WERSJA = '1.13'; // ten sam numer wpisz w index.html, po nim telefon poznaje nową wersję
+const KOLORY = { konto: '#61baf5', firma: '#4fd1c5', zycie: '#5fc56a', got: '#f0a6cf', pf: '#f2d65c', przyc: '#61baf5' };
 const UST = () => ({ kol: { ...KOLORY }, tlo: 'granat', wej: 'palec', blok: 5, cyfry: 'n', prog: 20, wid: 'o', ukryj: 0, nazwy: ['sklep', 'na mieście', 'inne'] });
 let P = null; // {url, klucz, pin:{sol,h}, bledy, czekaj, palec, ust, test, nr, zm, wpisy[], hist[] = ostatnie wpisy do poprawiania, stan:{0,1}, ost}
 const te = new TextEncoder(), td = new TextDecoder(), r2 = v => Math.round(v * 100) / 100;
@@ -65,9 +65,12 @@ const Siec = (() => {
   return { wyslij, czeka, tryb, blad: () => blad, trwa: () => !!trwa, naZmiane: f => po = f };
 })();
 
+// przełącznik „Portfel” jest jeden, wspólny z laptopem. Kliknięty tutaj działa od razu, a laptop dostaje wpis `portfel`
+function pfoT(s) { if (!s || !s.pfo) return s && s.pfo; let licz = s.pfo.licz; for (const q of P.wpisy) if (q.typ === 'portfel' && !q.wci && !s.wci.includes(q.id) && !(q.t && !P.test)) licz = q.licz; return { ...s.pfo, licz }; }
+function przelPf() { const o = pfoT(stanW()); if (!o || !o.os) return; P.wpisy = P.wpisy.filter(q => q.typ !== 'portfel' || q.wys || q.prob || !q.t !== !P.test); dodajWpis({ typ: 'portfel', licz: o.licz ? 0 : 1 }); Pamiec.zapisz(); Siec.wyslij(); }
 // --- liczby na górę: ostatni stan z laptopa minus to, czego laptop jeszcze nie policzył
 function licz(mm) { // mm = miesiąc, za który liczyć „Na życie”; bez niego dzisiejszy. prz = ile od stanu z laptopa przeszło przez konto prywatne, wyp = wypłaty z bankomatu
-  const s = P.stan[P.test ? 1 : 0] || P.stan[0]; if (!s) return null; const m = mm || dzis().slice(0, 7), ten = m === s.m, w = { prz: 0, wyp: 0, konto: s.konto, debet: s.debet || 0, firma: s.firma, odl: odlozone(s), plan: ten ? s.plan : s.planN || 0, wyd: ten ? s.wyd : 0, dod: ten ? s.dod || 0 : 0, got: s.got, portfel: s.portfel, pfo: s.pfo, kiedy: s.kiedy, bylo: s.got };
+  const s = P.stan[P.test ? 1 : 0] || P.stan[0]; if (!s) return null; const m = mm || dzis().slice(0, 7), ten = m === s.m, w = { prz: 0, wyp: 0, konto: s.konto, debet: s.debet || 0, firma: s.firma, odl: odlozone(s), plan: ten ? s.plan : s.planN || 0, wyd: ten ? s.wyd : 0, dod: ten ? s.dod || 0 : 0, got: s.got, portfel: s.portfel, pfo: s.pfo, kiedy: s.kiedy, bylo: s.pfo && s.pfo.os && s.pfo.licz ? r2(s.got - s.portfel) : s.got };
   const pfo = s.pfo, pl = !pfo || pfo.licz; // pfo: laptop ma portfel, licz = czy jest w gotówce, odl = czy jest też odłożona gotówka. Zakup schodzi tylko z portfela, najwyżej do zera
   const ef = (q, z) => { // z: 1 = wpis działa, -1 = przestaje działać (poprawiony albo usunięty)
     const g = q.jak === 'got', wm = q.data.slice(0, 7) === m, kw = z * q.kw; if (q.typ === 'zwieksz') { if (wm) w.plan += kw; return; }
@@ -75,13 +78,13 @@ function licz(mm) { // mm = miesiąc, za który liczyć „Na życie”; bez nie
     if (g) { const po = Math.max(0, w.portfel - kw); if (!pfo) w.got -= kw; else if (pl) w.got += po - w.portfel; w.portfel = po; } else { w.prz -= kw; if (w.konto != null) w.konto -= kw; }
     if (q.typ === 'pryw' && wm) { const dd = z * (q.dod || 0); w.wyd += kw - dd; w.dod += dd; }
   };
-  for (const q of P.wpisy) { if (q.wci || s.wci.includes(q.id) || (q.t && !P.test)) continue; if (q.typ !== 'zmiana') ef(q, 1); else { if (q.stare) ef(q.stare, -1); if (q.nowe) ef(q.nowe, 1); } }
-  for (const k in w) if (typeof w[k] === 'number') w[k] = r2(w[k]); w.zost = r2(w.plan - w.wyd); w.odlG = r2(w.got - (pl ? w.portfel : 0)); return w;
+  for (const q of P.wpisy) { if (q.typ === 'portfel' || q.wci || s.wci.includes(q.id) || (q.t && !P.test)) continue; if (q.typ !== 'zmiana') ef(q, 1); else { if (q.stare) ef(q.stare, -1); if (q.nowe) ef(q.nowe, 1); } }
+  for (const k in w) if (typeof w[k] === 'number') w[k] = r2(w[k]); w.zost = r2(w.plan - w.wyd); w.odlG = r2(w.got - (pl ? w.portfel : 0)); w.pfo = pfoT(s); w.gotK = pfo && pfo.os ? w.odlG : w.got; return w; // gotK = odłożona gotówka bez portfela (laptop sprzed 1.37 przysyła ją razem)
 }
 // --- wpisy i ich poprawianie. Wysłanego wpisu nie da się zmienić na Dysku, więc idzie za nim osobny wpis `zmiana` {cel, usun | nowe, wroc}
 let nrW = 0; const ILE_HIST = 40; var POLA_W = ['id', 'typ', 'kw', 'jak', 'gdzie', 'uw', 'kat', 'vat', 'pal', 'dod', 'data', 'ts', 't'];
 function tresc(w) { const o = {}; for (const k of POLA_W) if (w[k] !== undefined) o[k] = w[k]; return o; }
-function dodajWpis(o) { const w = { id: Date.now().toString(36) + (nrW++ % 1296).toString(36).padStart(2, '0') + [...los(5)].map(x => (x % 36).toString(36)).join(''), ts: new Date().toISOString(), data: dzis(), ...o, t: P.test ? 1 : 0, wys: 0 }; P.wpisy.push(w); if (w.typ !== 'zmiana' && w.typ !== 'zwieksz') { P.hist.push(tresc(w)); const l = P.hist.filter(h => !h.t === !w.t); if (l.length > ILE_HIST) P.hist.splice(P.hist.indexOf(l[0]), 1); } /* wpisy z testu nie wypychają prawdziwych */ return w; }
+function dodajWpis(o) { const w = { id: Date.now().toString(36) + (nrW++ % 1296).toString(36).padStart(2, '0') + [...los(5)].map(x => (x % 36).toString(36)).join(''), ts: new Date().toISOString(), data: dzis(), ...o, t: P.test ? 1 : 0, wys: 0 }; P.wpisy.push(w); if (!['zmiana', 'zwieksz', 'portfel'].includes(w.typ)) { P.hist.push(tresc(w)); const l = P.hist.filter(h => !h.t === !w.t); if (l.length > ILE_HIST) P.hist.splice(P.hist.indexOf(l[0]), 1); } /* wpisy z testu nie wypychają prawdziwych */ return w; }
 const ostatnie = () => P.hist.filter(w => !w.t === !P.test).sort((a, b) => a.ts < b.ts ? 1 : -1);
 function zmienWpis(id, nowe, wroc) { // nowe = cała nowa treść albo null, gdy usuwamy. wroc = przywracamy usunięty
   const hi = P.hist.findIndex(x => x.id === id), w = P.wpisy.find(x => x.id === id), h = P.hist[hi] || (w && tresc(w)), swiezy = w && !w.wys && !w.prob;
