@@ -12,8 +12,11 @@ function bezCof() { $('cofnij').hidden = true; cofF = null; }
 
 // --- przycisk cofania w telefonie. Każde wejście głębiej dokłada w przeglądarce jeden krok, zawsze po stuknięciu, bo inaczej Chrome taki krok pomija.
 // Głębokość: 1 = główny ekran, 2 = okno albo ustawienia, 3 = dalej. Krok 0 = wyjście z aplikacji.
-const ZW = { ust: 'dom', pod: 'dom', ost: 'ust', wyg: 'ust', widk: 'ust', wej: 'ust', prz: 'ust', tst: 'ust', pol: 'ust', form: () => S.f && S.f.id ? 'ost' : 'dom' }, rodz = e => { const n = ZW[e]; return typeof n === 'function' ? n() : n; };
-const gleb = () => { let n = 1; for (let e = S.ek; rodz(e); e = rodz(e)) n++; return n + (S.war ? 1 : 0); };
+const ZW = { ust: 'dom', pod: 'dom', ost: 'ust', wyg: 'ust', widk: 'dom', widp: 'pod', ins: 'ust', wej: 'ust', prz: 'ust', tst: 'ust', pol: 'ust', form: () => S.f && S.f.id ? 'ost' : 'dom' }, rodz = e => { const n = ZW[e]; return typeof n === 'function' ? n() : n; };
+// rozwinięty kafel to też jeden krok: cofnięcie najpierw go zwija. ROZ = ile kroków dokłada ekran, ZWIN = co zwija cofnięcie
+const ROZ = { pod: () => rozP(), wyg: () => +!!rozU + +!!kolR, ost: () => +!!S.wiecej, ins: () => +!!insR, ust: () => +!!szG, form: () => +!!(S.f && S.f.uwR) };
+const ZWIN = { pod: () => { rozD = 0; zwT = { rach: 1, kon: 1, kli: 1 }; }, wyg: () => { if (kolR) kolR = ''; else rozU = ''; }, ost: () => { S.wiecej = 0; }, ins: () => { insR = ''; }, ust: () => { szG = ''; }, form: () => { pusMik(); S.f.uwR = 0; } }, rozw = e => ROZ[e] ? ROZ[e]() : 0;
+const gleb = () => { let n = 1; for (let e = S.ek; rodz(e); e = rodz(e)) n += 1 + rozw(e); return n + (S.war ? 1 : 0); };
 let cofam = 0, wyj = 0, wyjT = 0;
 // Po wejściu odciskiem nikt jeszcze nie dotknął strony i Chrome pomija kroki dołożone do historii: cofnięcie od razu zamykało aplikację.
 // Wtedy pilnuje tego CloseWatcher, który działa bez dotknięcia. Po pierwszym dotknięciu wystarczy zwykła historia
@@ -27,14 +30,14 @@ function pilnuj() {
 function pytajWyj() { wyj = Date.now(); bezCof(); dym('Cofnij jeszcze raz, a aplikacja się zamknie'); clearTimeout(wyjT); wyjT = setTimeout(() => { dotyk = 0; hist(); pilnuj(); }, 2600); }
 function hist() { if (cofam) return; const ma = (history.state || {}).n || 0, ma2 = gleb(); if (ma2 > ma) for (let i = ma + 1; i <= ma2; i++) history.pushState({ n: i }, ''); else if (ma2 < ma) { cofam = 1; history.go(ma2 - ma); } }
 function idz(e) { const z = S.ek; if (e !== 'form') pusMik(); S.ek = e; S.war = ''; S.bl = ''; S.pew = 0; if (z !== e) $('app').dataset.ek = ''; rys(); }
-function cofnij() { bezCof(); if (S.war) { const w = S.war; S.war = ''; S.pew = 0; if (w === 'cyfry' && S.f && S.f.szyb) S.f = null; return rys(); } const n = rodz(S.ek); if (n) { if (S.ek === 'form') S.f = null; idz(n); } }
+function cofnij() { bezCof(); if (S.war) { const w = S.war; S.war = ''; S.pew = 0; if (w === 'cyfry' && S.f && S.f.szyb) S.f = null; return rys(); } if (rozw(S.ek)) { ZWIN[S.ek](); return rys(); } const n = rodz(S.ek); if (n) { if (S.ek === 'form') S.f = null; idz(n); } }
 addEventListener('popstate', () => {
   if (zejscie) { zejscie = 0; return; }
   if (cofam) { cofam = 0; return hist(); } if (WOLNE.includes(S.ek)) return; ruch = Date.now();
   if (S.ek !== 'dom' || S.war) return cofnij(); pytajWyj();
 });
 const wejdz = () => { S.pin = S.pin1 = S.bl = ''; ruch = Date.now(); wyglad(); if (S.par) { const o = S.par; S.par = null; Laczenie.przyjmij(o).then(() => { idz('dom'); Siec.wyslij(); dym('Połączone od nowa'); }); return; } idz('dom'); Siec.wyslij(); };
-function zablokuj() { if (!P.pin || WOLNE.includes(S.ek)) return; bezStrazy(); S.f = null; zerk = 0; bezCof(); S.pin = ''; szer = {}; idz('pin'); $('dym').hidden = true; }
+function zablokuj() { if (!P.pin || WOLNE.includes(S.ek)) return; bezStrazy(); S.f = null; koniecT(); zerk = 0; bezCof(); S.pin = ''; szer = {}; idz('pin'); $('dym').hidden = true; }
 const nowy = t => { bezCof(); S.f = { typ: t, kw: '', uw: '', co: '', jak: 'karta', vat: '', szyb: 1 }; S.war = 'cyfry'; rys(); };
 const zapPam = () => Pamiec.zapisz().catch(() => dym('Nie udało się zapisać w pamięci telefonu!', 1));
 function koniec(l, f) { // f = formularz; gdy ma id, to poprawiamy wpis
@@ -57,7 +60,7 @@ const A = {
   palecWl: async () => { try { await Palec.wlacz(); wejdz(); dym('Odcisk włączony'); } catch (e) { P.ust.wej = 'pin'; Pamiec.zapisz(); wejdz(); dym('Odcisk się nie włączył. Zostaje PIN, spróbujesz w ustawieniach.', 1); } }, palecNie: () => { P.ust.wej = 'pin'; Pamiec.zapisz(); wejdz(); },
   nowyPin: () => { S.pin = ''; idz('pin1'); }, wklej: () => { const o = Laczenie.czytaj($('link').value); if (!o) { S.bl = 'To nie jest link z laptopa.'; return rys(); } polacz(o); },
   innyPin: () => idz('pin'), innyNowy: async () => { const o = S.par; S.par = null; await Laczenie.przyjmij(o, 1); idz('pin1'); }, innyNie: () => { S.par = null; idz('pin'); },
-  ust: () => idz('ust'), dodaj: () => { bezCof(); S.war = 'dodaj'; rys(); }, gotowka: () => { bezCof(); S.war = 'gotowka'; rys(); }, nowy,
+  ust: () => { szQ = szG = ''; idz('ust'); }, dodaj: () => { bezCof(); S.war = 'dodaj'; rys(); }, gotowka: () => { bezCof(); S.war = 'gotowka'; rys(); }, nowy,
   cyfry: () => { S.war = 'cyfry'; rys(); },
   c: c => { let k = S.f.kw; if (c === 'x') k = k.slice(0, -1); else if (c === ',') { if (!k.includes(',')) k = (k || '0') + ','; } else if (!/,\d\d$/.test(k) && (k.includes(',') || k.length < 6)) k = k === '0' ? c : k + c; S.f.kw = k; rys(); },
   u: (k, v) => { S.f[k] = v; if (k === 'co') S.f.vat = ''; rys(); }, uwR: () => { S.f.uwR = !S.f.uwR; rys(); const u = $('uwaga'); if (u) { u.focus(); u.scrollIntoView({ block: 'center' }); } },
@@ -89,20 +92,16 @@ $('tel').addEventListener('focusin', e => { if (e.target.id === 'uwaga') pusMik(
 $('tel').addEventListener('mousedown', e => { if (e.target.closest('[data-a="uwCz"]')) e.preventDefault(); }); // „Wyczyść” nie chowa klawiatury
 $('tel').addEventListener('keydown', e => { if (e.target.id === 'uwaga' && e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
 // drugie szybkie stuknięcie w to samo miejsce trafiałoby w to, co właśnie pojawiło się pod palcem. Cyfry i PIN wolno stukać szybko
-let ks = { t: 0, x: 0, y: 0, a: '' }, trz = 0, bylZ = 0; const CYF = a => /^(c|pin):/.test(a);
+let ks = { t: 0, x: 0, y: 0, a: '' }, bylZ = 0; const CYF = a => /^(c|pin):/.test(a);
 $('tel').addEventListener('click', e => {
   ruch = Date.now(); const x = e.target.closest('[data-a]'), a = x ? x.dataset.a : '', t = Date.now();
   if (e.detail) { const szy = t - ks.t < 400 && Math.hypot(e.clientX - ks.x, e.clientY - ks.y) < 40, cy = CYF(a) && CYF(ks.a); ks = { t, x: e.clientX, y: e.clientY, a }; if (szy && !cy) return; }
   if (t - bylZ < 400 || (cofF && t - cofOd < 600)) return; if (x) { const [f, ...r] = a.split(':'); A[f](...r); } else if (e.target.id === 'war') cofnij(); else hist();
 });
-// ukryte kwoty: widać je, dopóki trzyma się palec. Działa w dowolnym miejscu poza guzikami. Kafle przesuwa się tylko przy odkrytych kwotach
-const pusc = () => { clearTimeout(trz); if (zerk) { zerk = 0; bylZ = Date.now(); rys(); } };
-$('tel').addEventListener('pointerdown', e => { ruch = Date.now(); if ((S.ek === 'dom' || S.ek === 'pod') && !S.war && ukryte() && !e.target.closest(S.ek === 'pod' ? '.prze' : 'button')) { clearTimeout(trz); trz = setTimeout(() => { if ((S.ek === 'dom' || S.ek === 'pod') && !S.war) { zerk = 1; rys(); } }, 500); } });
-for (const z of ['pointerup', 'pointercancel', 'blur']) addEventListener(z, pusc); $('tel').addEventListener('contextmenu', e => { if (!e.target.closest('input,textarea')) e.preventDefault(); });
-$('tel').addEventListener('input', e => { ruch = Date.now(); const t = e.target; if (t.id === 'uwaga') { if (/[\r\n]/.test(t.value)) t.value = t.value.replace(/[\r\n]+/g, ' '); S.f.uw = t.value; } if (t.dataset.nazwa) { const v = t.value.trim(); if (v) { P.ust.nazwy[+t.dataset.nazwa] = v; Pamiec.zapisz(); } } });
+$('tel').addEventListener('input', e => { ruch = Date.now(); const t = e.target; if (t.id === 'szuk') return piszS(t.value); if (t.id === 'uwaga') { if (/[\r\n]/.test(t.value)) t.value = t.value.replace(/[\r\n]+/g, ' '); S.f.uw = t.value; } if (t.dataset.nazwa) { const v = t.value.trim(); if (v) { P.ust.nazwy[+t.dataset.nazwa] = v; Pamiec.zapisz(); } } });
 setInterval(() => { if (P && P.ust.blok && Date.now() - ruch > P.ust.blok * 60000) zablokuj(); }, 2000);
 addEventListener('visibilitychange', () => { if (!P) return; if (document.hidden) { pusMik(); if (P.ust.blok === 0) zablokuj(); return; } if (P.ust.blok && Date.now() - ruch > P.ust.blok * 60000) zablokuj(); if (S.ek === 'pin' && P.ust.wej === 'palec') palec(); else odsw(); });
-const odsw = () => { if ((S.ek === 'dom' || S.ek === 'pod') && !S.war && !zerk && !chwP && !chw) rys(); }; // nowe liczby na ekran, ale nie pod palcem
+const odsw = () => { if ((S.ek === 'dom' || S.ek === 'pod') && !S.war && !zerk && !chw) rys(); }; // nowe liczby na ekran, ale nie pod palcem
 Siec.naZmiane(odsw); addEventListener('online', odsw);
 async function polacz(o) { // kod z laptopa. Ten sam klucz = to ten sam budżet, więc wolno ustawić nowy PIN
   if (P.klucz && P.pin && o.klucz !== P.klucz) { S.par = o; return idz('inny'); }
@@ -112,7 +111,7 @@ async function start() {
   const h = location.hash; if (h) history.replaceState(history.state, '', location.pathname);
   try { await Pamiec.wczytaj(); } catch (e) { $('app').innerHTML = '<div class="sro"><h1>Nie mogę otworzyć pamięci telefonu</h1><p>Otwórz aplikację w zwykłym Chrome, nie w trybie incognito.</p></div>'; return; }
   wyglad(); const o = h && Laczenie.czytaj(h); if (o) await polacz(o); else if (!P.klucz) idz('laczyc'); else if (!P.pin) idz('pin1'); else { idz('pin'); Siec.wyslij(); if (P.ust.wej === 'palec') palec(); }
-  if ('serviceWorker' in navigator) try { await navigator.serviceWorker.register('sw.js'); const r = await navigator.serviceWorker.ready; r.active.postMessage('sprawdz'); } catch (e) { }
+  if ('serviceWorker' in navigator) try { await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }); } catch (e) { }
 }
 for (const z of ['pointerdown', 'keydown']) addEventListener(z, e => { if (e.key === 'Escape') return; dotyk = 1; bezStrazy(); }, true);
 addEventListener('hashchange', () => { const o = Laczenie.czytaj(location.hash); if (o && P) { history.replaceState(history.state, '', location.pathname); polacz(o); } });
