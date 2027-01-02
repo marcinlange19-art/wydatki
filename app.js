@@ -1,8 +1,14 @@
 // APLIKACJA: kliknięcia, blokada, start
 const EP = ['pin', 'pin1', 'pin2'], WOLNE = ['czek', 'laczyc', 'inny', 'odcisk', ...EP]; // ekrany bez blokady i bez kwot
+// pasek testu. Organizer GPS ma osobny test, wie o nim laptop i przysyła `orgT` z kwotami (najnowsze z obu kompletów)
+const orgWTescie = () => !!([P.stan[0], P.stan[1]].filter(Boolean).sort((a, b) => a.kiedy < b.kiedy ? 1 : -1)[0] || {}).orgT;
+function pasT() {
+  if (!P || WOLNE.includes(S.ek)) return ''; const o = (S.ek === 'dom' || S.ek === 'pod') && orgWTescie();
+  return P.test ? `<div class="testp">TRYB TESTOWY${o ? '<small>W Organizerze GPS też trwa test.</small>' : ''}</div>` : o ? `<div class="testp orgt"><span>Organizer GPS:<br>trwa tryb testowy<small>Tu widzisz prawdziwe dane.</small></span>${b('testWl', 'Włącz test też tutaj')}</div>` : '';
+}
 function rys() {
   const a = $('app'), w = $('war'), y = a.scrollTop, ten = a.dataset.ek === S.ek; a.dataset.ek = S.ek; a.className = (EP.includes(S.ek) ? 'pin' : '') + (S.ek === 'pod' ? ' pod_' : '') + (P && ukryte() ? ' ukr' : ''); a.innerHTML = E[S.ek](); a.scrollTop = ten ? y : 0; w.hidden = !S.war; w.innerHTML = S.war ? `<div role="dialog" aria-modal="true">${W[S.war]()}</div>` : ''; a.inert = !!S.war;
-  $('pas').innerHTML = P && P.test && !WOLNE.includes(S.ek) ? '<div class="testp">TRYB TESTOWY</div>' : ''; a.querySelectorAll('[data-p]').forEach(i => { i.offsetWidth; szer[i.dataset.p] = i.dataset.w; i.style.width = i.dataset.w + '%'; }); hist();
+  $('pas').innerHTML = pasT(); a.querySelectorAll('[data-p]').forEach(i => { i.offsetWidth; szer[i.dataset.p] = i.dataset.w; i.style.width = i.dataset.w + '%'; }); hist();
 }
 function dym(t, zle) { const d = $('dym'); d.textContent = t; d.className = zle ? 'zle' : ''; d.hidden = false; clearTimeout(dymT); dymT = setTimeout(() => d.hidden = true, 2600); }
 // pasek po zapisie z "Cofnij": nad guzikami na głównym ekranie, u góry nad otwartym panelem

@@ -26,7 +26,7 @@ const AU = {
     P.ust[k] = /^\d+$/.test(v) ? +v : v; zapU();
   },
   wyslijTeraz: async () => { dym('Sprawdzam…'); const x = await Siec.wyslij(), bl = Siec.blad(); if (S.ek === 'pol') rys(); dym(x ? 'Połączone, wszystko wysłane' : bl === 'klucz' ? 'Telefon jest odłączony' : bl === 'dysk' ? 'Internet jest, ale Dysk Google nie odpowiada' : 'Nie ma zasięgu', !x); },
-  testWl: () => { P.test = 1; if (!P.stan[1]) P.stan[1] = P.stan[0]; P.zm = { t: 1 }; Pamiec.zapisz(); Siec.wyslij(); idz('dom'); dym('Tryb testowy włączony'); }, testWyl: () => { S.war = 'test'; rys(); },
+  testWl: () => { P.test = 1; if (!P.stan[1]) P.stan[1] = P.stan[0]; P.zm = { t: 1 }; Pamiec.zapisz(); Siec.wyslij(); if (S.ek === 'pod') rys(); else idz('dom'); dym('Tryb testowy włączony'); }, testWyl: () => { S.war = 'test'; rys(); },
   testKoniec: usun => { // zaznaczone wpisy były naprawdę: zapisują się jeszcze raz jako prawdziwe
     const pr = [...document.querySelectorAll('[data-pr]:checked')].map(c => P.hist.find(w => w.id === c.dataset.pr)); P.test = 0; P.zm = { t: 0, usun: +usun }; for (const { id, t, ...w } of pr) dodajWpis(w); if (+usun) { P.wpisy = P.wpisy.filter(w => !w.t); P.hist = P.hist.filter(w => !w.t); delete P.stan[1]; } else P.hist = P.hist.filter(w => !pr.some(x => x.id === w.id)); // już są prawdziwe: schowany test nie zapyta o nie drugi raz
     Pamiec.zapisz(); Siec.wyslij(); idz('dom'); dym(+usun ? 'Dane testowe usunięte, jest jak było' : 'Test wyłączony, dane schowane');
